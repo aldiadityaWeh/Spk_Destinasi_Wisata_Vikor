@@ -31,10 +31,9 @@
         </div>
 
         {{-- Kartu Form (Tanpa Input Kode) --}}
-        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
-            <form method="POST" action="{{ route('kriteria.update', $kriteria) }}" class="space-y-5">
-                @csrf
-                @method('PUT')
+        <form method="POST" action="{{ route('kriteria.update', $kriteria)}}" class="space-y-5">
+        @csrf
+        @method('PUT')
 
                 <div>
                     <label for="nama" class="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -51,8 +50,8 @@
                         </label>
                         <select id="tipe" name="tipe" required
                             class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20">
-                            <option value="benefit" @selected(old('tipe', $kriteria->tipe) === 'benefit')>Benefit (Semakin besar semakin baik)</option>
-                            <option value="cost" @selected(old('tipe', $kriteria->tipe) === 'cost')>Cost (Semakin kecil semakin baik)</option>
+                            <option value="benefit" @selected(old('tipe', $kriteria->tipe) === 'benefit')>Benefit</option>
+                            <option value="cost" @selected(old('tipe', $kriteria->tipe) === 'cost')>Cost</option>
                         </select>
                     </div>
 
@@ -63,7 +62,7 @@
                         <input type="text" inputmode="decimal" id="bobot" name="bobot" value="{{ old('bobot', number_format((float) $kriteria->bobot, 2, '.', '')) }}" required
                             placeholder="Contoh: 0.20"
                             class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20">
-                        <p class="mt-1 text-[11px] text-slate-400">Rentang 0.01 (1%) sampai 1.00 (100%). Pastikan total seluruh kriteria = 1.00.</p>
+                        <p class="mt-1 text-[11px] text-slate-400">Rentang 0.01 sampai 1.00.</p>
                     </div>
                 </div>
 

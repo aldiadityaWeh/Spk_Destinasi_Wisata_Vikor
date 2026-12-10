@@ -90,4 +90,13 @@ class VikorController extends Controller
 
         return [$v, $kategori];
     }
+
+    public function hasil(Request $request, VikorService $vikorService)
+    {
+        $v        = (float) $request->input('v', 0.5);
+        $kategori = $request->input('kategori');
+        $hasil    = $vikorService->hitung($v, $kategori);
+
+        return view('vikor.hasil', compact('hasil', 'v', 'kategori'));
+    }
 }

@@ -10,327 +10,354 @@ use Illuminate\Support\Collection;
 class VikorService
 {
     /**
-     * Cek kesiapan data sebelum perhitungan (bisa dipakai di Dashboard & Halaman Hitung VIKOR).
+     * Ambil daftar destinasi terurut berdasarkan id (A1, A2, ..., An).
+     */
+    private function ambilDestinasi(?string $kategori = null): Collection
+    {
+        return Destinasi::query()
+            ->when(filled($kategori), fn ($q) => $q->where('kategori', $kategori))
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Cek kesiapan data sebelum menjalankan perhitungan VIKOR.
      */
     public function cekKesiapan(?string $kategori = null): array
     {
         $destinasis = $this->ambilDestinasi($kategori);
-        $kriterias  = Kriteria::orderBy('kode')->get();
-        $totalBobot = round((float) $kriterias->sum('bobot'), 2);
-
-        $errors = [];
-
-        if ($kriterias->isEmpty()) {
-            $errors[] = 'Belum ada data kriteria. Tambahkan minimal 1 kriteria terlebih dahulu.';
-        }
-
-        // [DIUBAH] Validasi total bobot desimal tepat 1.00 (bukan 100%)
-        if ($kriterias->isNotEmpty() && abs($totalBobot - 1.0) > 0.001) {
-            $selisih       = round(1.0 - $totalBobot, 2);
-            $totalFormat   = number_format($totalBobot, 2);
-            $selisihFormat = number_format(abs($selisih), 2);
-            $status        = $selisih > 0
-                ? "kurang {$selisihFormat}"
-                : "kelebihan {$selisihFormat}";
-
-            $errors[] = "Total bobot kriteria saat ini {$totalFormat} ({$status}). Total bobot (W) harus tepat 1.00.";
-        }
+        $kriterias  = Kriteria::orderBy('id')->get();
+        $errors     = [];
 
         if ($destinasis->count() < 2) {
-            $labelKategori = $kategori ? "pada kategori {$kategori}" : '';
-            $errors[] = "Minimal dibutuhkan 2 destinasi {$labelKategori} untuk menjalankan perhitungan VIKOR.";
+            $errors[] = filled($kategori)
+                ? "Kategori \"{$kategori}\" hanya memiliki {$destinasis->count()} destinasi. Diperlukan minimal 2 destinasi untuk perbandingan VIKOR."
+                : 'Diperlukan minimal 2 data destinasi wisata untuk perhitungan VIKOR.';
         }
 
-        // Cek kelengkapan sel Matriks Penilaian
-        $destinasiBelumLengkap = [];
-        if ($destinasis->isNotEmpty() && $kriterias->isNotEmpty()) {
-            $jumlahKriteria = $kriterias->count();
-            $kriteriaIds    = $kriterias->pluck('id');
+        if ($kriterias->isEmpty()) {
+            $errors[] = 'Belum ada data kriteria penilaian.';
+        }
 
-            $hitungPerDestinasi = Penilaian::whereIn('destinasi_id', $destinasis->pluck('id'))
-                ->whereIn('kriteria_id', $kriteriaIds)
-                ->selectRaw('destinasi_id, COUNT(*) as total')
-                ->groupBy('destinasi_id')
-                ->pluck('total', 'destinasi_id');
+        $totalBobot = round((float) $kriterias->sum('bobot'), 4);
+        if ($kriterias->isNotEmpty() && abs($totalBobot - 1.0) > 0.001) {
+            $errors[] = 'Total bobot kriteria saat ini ' . number_format($totalBobot, 2) . ' (harus tepat 1.00).';
+        }
 
-            foreach ($destinasis as $destinasi) {
-                $terisi = (int) ($hitungPerDestinasi[$destinasi->id] ?? 0);
-                if ($terisi < $jumlahKriteria) {
-                    $destinasiBelumLengkap[] = "{$destinasi->kode} - {$destinasi->nama}";
-                }
-            }
+        $totalSel  = $destinasis->count() * $kriterias->count();
+        $selTerisi = 0;
 
-            if (! empty($destinasiBelumLengkap)) {
-                $jumlah = count($destinasiBelumLengkap);
-                $errors[] = "Ada {$jumlah} destinasi yang nilainya belum lengkap di Matriks Penilaian: "
-                    . implode(', ', $destinasiBelumLengkap) . '.';
+        if ($totalSel > 0) {
+            $selTerisi = Penilaian::query()
+                ->whereIn('destinasi_id', $destinasis->pluck('id'))
+                ->whereIn('kriteria_id', $kriterias->pluck('id'))
+                ->whereNotNull('nilai')
+                ->count();
+
+            if ($selTerisi < $totalSel) {
+                $selKosong = $totalSel - $selTerisi;
+                $errors[]  = "Matriks penilaian belum lengkap. Masih terdapat {$selKosong} sel yang kosong.";
             }
         }
 
         return [
-            'siap'                    => empty($errors),
-            'errors'                  => $errors,
-            'total_destinasi'         => $destinasis->count(),
-            'total_kriteria'          => $kriterias->count(),
-            'total_bobot'             => $totalBobot,
-            'destinasi_belum_lengkap' => $destinasiBelumLengkap,
+            'siap'        => empty($errors),
+            'errors'      => $errors,
+            'total_bobot' => $totalBobot,
+            'total_sel'   => $totalSel,
+            'sel_terisi'  => $selTerisi,
         ];
     }
 
     /**
-     * Jalankan perhitungan SPK VIKOR lengkap langkah demi langkah.
+     * Jalankan seluruh tahapan algoritma VIKOR (Langkah 1 - 5 + Uji Kompromi C1 & C2).
      */
     public function hitung(float $v = 0.5, ?string $kategori = null): array
     {
-        // Pastikan nilai v selalu berada di rentang 0 sampai 1
-        $v = max(0.0, min(1.0, $v));
-
+        $v        = max(0.0, min(1.0, $v));
         $kesiapan = $this->cekKesiapan($kategori);
+
         if (! $kesiapan['siap']) {
             return [
-                'status'   => false,
-                'kesiapan' => $kesiapan,
-                'errors'   => $kesiapan['errors'],
+                'status'    => false,
+                'errors'    => $kesiapan['errors'],
+                'parameter' => [
+                    'v'        => $v,
+                    'kategori' => filled($kategori) ? $kategori : 'Semua Kategori',
+                ],
             ];
         }
 
         $destinasis = $this->ambilDestinasi($kategori);
-        $kriterias  = Kriteria::orderBy('kode')->get();
+        $kriterias  = Kriteria::orderBy('id')->get();
 
-        // Ambil semua penilaian dalam satu query (anti N+1)
-        $penilaians = Penilaian::whereIn('destinasi_id', $destinasis->pluck('id'))
+        // Ambil matriks keputusan X (x_ij)
+        $penilaians = Penilaian::query()
+            ->whereIn('destinasi_id', $destinasis->pluck('id'))
             ->whereIn('kriteria_id', $kriterias->pluck('id'))
-            ->get()
-            ->groupBy('destinasi_id')
-            ->map(fn (Collection $rows) => $rows->keyBy('kriteria_id'));
+            ->get();
 
-        // -----------------------------------------------------------------
-        // LANGKAH 1: Matriks Keputusan (X)
-        // -----------------------------------------------------------------
         $matriksKeputusan = [];
-        foreach ($destinasis as $destinasi) {
-            foreach ($kriterias as $kriteria) {
-                $nilai = (float) $penilaians[$destinasi->id][$kriteria->id]->nilai;
-                $matriksKeputusan[$destinasi->id][$kriteria->id] = $nilai;
-            }
+        foreach ($penilaians as $p) {
+            $matriksKeputusan[$p->destinasi_id][$p->kriteria_id] = (float) $p->nilai;
         }
 
-        // -----------------------------------------------------------------
-        // LANGKAH 2: Nilai Ideal Positif (f*) & Ideal Negatif (f-)
-        // -----------------------------------------------------------------
+        // =====================================================================
+        // TAHAP 1: Tentukan nilai terbaik (x_j+) & terburuk (x_j-), lalu
+        //          Normalisasi matriks keputusan: r_ij = (x_j+ - x_ij) / (x_j+ - x_j-)
+        // =====================================================================
         $nilaiIdeal = [];
         foreach ($kriterias as $kriteria) {
-            $kolomNilai = array_column($matriksKeputusan, $kriteria->id);
-            $maks = max($kolomNilai);
-            $min  = min($kolomNilai);
+            $nilaiKolom = [];
+            foreach ($destinasis as $destinasi) {
+                $nilaiKolom[] = $matriksKeputusan[$destinasi->id][$kriteria->id] ?? 0.0;
+            }
 
             if ($kriteria->tipe === 'benefit') {
-                $fPlus  = $maks; // Semakin besar semakin baik
-                $fMinus = $min;
+                $xPlus  = max($nilaiKolom); // terbaik
+                $xMinus = min($nilaiKolom); // terburuk
             } else {
-                $fPlus  = $min;  // Cost: semakin kecil semakin baik
-                $fMinus = $maks;
+                $xPlus  = min($nilaiKolom); // terbaik (cost: makin kecil makin baik)
+                $xMinus = max($nilaiKolom); // terburuk
             }
 
             $nilaiIdeal[$kriteria->id] = [
-                'f_plus'  => $fPlus,
-                'f_minus' => $fMinus,
-                'selisih' => $fPlus - $fMinus,
+                'x_plus'  => $xPlus,
+                'x_minus' => $xMinus,
+                // Alias untuk kompatibilitas view lama
+                'f_plus'  => $xPlus,
+                'f_minus' => $xMinus,
             ];
         }
 
-        // -----------------------------------------------------------------
-        // LANGKAH 3: Matriks Normalisasi & Normalisasi Terbobot (w_i * n_ij)
-        // -----------------------------------------------------------------
         $matriksNormalisasi = [];
-        $matriksTerbobot    = [];
-
         foreach ($destinasis as $destinasi) {
             foreach ($kriterias as $kriteria) {
-                $x       = $matriksKeputusan[$destinasi->id][$kriteria->id];
-                $fPlus   = $nilaiIdeal[$kriteria->id]['f_plus'];
-                $selisih = $nilaiIdeal[$kriteria->id]['selisih'];
+                $x       = $matriksKeputusan[$destinasi->id][$kriteria->id] ?? 0.0;
+                $xPlus   = $nilaiIdeal[$kriteria->id]['x_plus'];
+                $xMinus  = $nilaiIdeal[$kriteria->id]['x_minus'];
+                $pembagi = $xPlus - $xMinus;
 
-                // [DIUBAH] Langsung pakai nilai bobot desimal (tanpa / 100)
-                $bobotW  = (float) $kriteria->bobot;
-
-                // Pengaman pembagian nol jika seluruh nilai alternatif pada kriteria ini sama
-                $normalisasi = (abs($selisih) < 1e-12) ? 0.0 : (($fPlus - $x) / $selisih);
-                $terbobot    = $bobotW * $normalisasi;
-
-                $matriksNormalisasi[$destinasi->id][$kriteria->id] = $normalisasi;
-                $matriksTerbobot[$destinasi->id][$kriteria->id]    = $terbobot;
+                $matriksNormalisasi[$destinasi->id][$kriteria->id] = abs($pembagi) < 1e-12
+                    ? 0.0
+                    : ($xPlus - $x) / $pembagi;
             }
         }
 
-        // -----------------------------------------------------------------
-        // LANGKAH 4: Nilai Utility (S) & Regret (R)
-        // -----------------------------------------------------------------
-        $nilaiSR = [];
+        // =====================================================================
+        // TAHAP 2: Perbaikan/normalisasi bobot (Sigma w = 1), kalikan w_j * r_ij,
+        //          lalu hitung Nilai Utilitas (S_i) dan Nilai Regret (R_i)
+        // =====================================================================
+        $totalBobotRaw    = (float) $kriterias->sum('bobot');
+        $bobotNormalisasi = [];
+        foreach ($kriterias as $kriteria) {
+            $bobotNormalisasi[$kriteria->id] = $totalBobotRaw > 0
+                ? ((float) $kriteria->bobot / $totalBobotRaw)
+                : 0.0;
+        }
+
+        $matriksTerbobot = [];
+        $nilaiSR         = [];
+
         foreach ($destinasis as $destinasi) {
-            $barisTerbobot = $matriksTerbobot[$destinasi->id];
+            $jumlahS = 0.0;
+            $maksR   = 0.0;
+
+            foreach ($kriterias as $kriteria) {
+                $r = $matriksNormalisasi[$destinasi->id][$kriteria->id];
+                $w = $bobotNormalisasi[$kriteria->id];
+                $terbobot = $w * $r;
+
+                $matriksTerbobot[$destinasi->id][$kriteria->id] = $terbobot;
+                $jumlahS += $terbobot;
+
+                if ($terbobot > $maksR) {
+                    $maksR = $terbobot;
+                }
+            }
 
             $nilaiSR[$destinasi->id] = [
-                'S' => array_sum($barisTerbobot),
-                'R' => max($barisTerbobot),
+                'S' => $jumlahS,
+                'R' => $maksR,
             ];
         }
 
+        // Cari nilai minimum & maksimum dari S dan R
         $semuaS = array_column($nilaiSR, 'S');
         $semuaR = array_column($nilaiSR, 'R');
 
-        $sPlus  = min($semuaS); // S* (terbaik = terkecil)
-        $sMinus = max($semuaS); // S- (terburuk = terbesar)
-        $rPlus  = min($semuaR); // R* (terbaik = terkecil)
-        $rMinus = max($semuaR); // R- (terburuk = terbesar)
+        $sMin = min($semuaS); // S- pada notasi materi (nilai terbaik/minimum)
+        $sMax = max($semuaS); // S+ pada notasi materi (nilai maksimum)
+        $rMin = min($semuaR); // R- pada notasi materi (nilai terbaik/minimum)
+        $rMax = max($semuaR); // R+ pada notasi materi (nilai maksimum)
 
-        // -----------------------------------------------------------------
-        // LANGKAH 5: Indeks VIKOR (Q) & Pemeringkatan
-        // -----------------------------------------------------------------
-        $hasil = [];
+        $batasSR = [
+            'S_min'   => $sMin,
+            'S_max'   => $sMax,
+            'R_min'   => $rMin,
+            'R_max'   => $rMax,
+            // Alias kompatibilitas (S* = min, S- = max pada literatur Opricovic)
+            'S_plus'  => $sMin,
+            'S_minus' => $sMax,
+            'R_plus'  => $rMin,
+            'R_minus' => $rMax,
+        ];
+
+        // =====================================================================
+        // TAHAP 3: Menentukan Nilai Indeks VIKOR (Q_i)
+        //          Q_i = [(S_i - S_min)/(S_max - S_min)] * v
+        //              + [(R_i - R_min)/(R_max - R_min)] * (1 - v)
+        // =====================================================================
+        $hasilSementara = [];
+        $rentangS       = $sMax - $sMin;
+        $rentangR       = $rMax - $rMin;
+
         foreach ($destinasis as $destinasi) {
             $s = $nilaiSR[$destinasi->id]['S'];
             $r = $nilaiSR[$destinasi->id]['R'];
 
-            // Pengaman pembagian nol jika S- == S* atau R- == R*
-            $bagianS = (abs($sMinus - $sPlus) < 1e-12) ? 0.0 : (($s - $sPlus) / ($sMinus - $sPlus));
-            $bagianR = (abs($rMinus - $rPlus) < 1e-12) ? 0.0 : (($r - $rPlus) / ($rMinus - $rPlus));
+            $komponenS = abs($rentangS) < 1e-12 ? 0.0 : (($s - $sMin) / $rentangS);
+            $komponenR = abs($rentangR) < 1e-12 ? 0.0 : (($r - $rMin) / $rentangR);
+            $q         = ($komponenS * $v) + ($komponenR * (1.0 - $v));
 
-            $q = ($v * $bagianS) + ((1.0 - $v) * $bagianR);
-
-            $hasil[] = [
-                'destinasi' => $destinasi,
-                'S'         => $s,
-                'R'         => $r,
-                'Q'         => $q,
+            $hasilSementara[] = [
+                'destinasi'  => $destinasi,
+                'S'          => $s,
+                'R'          => $r,
+                'komponen_S' => $komponenS,
+                'komponen_R' => $komponenR,
+                'Q'          => $q,
             ];
         }
 
-        // Urutkan dari Q terkecil ke terbesar (jika seri, urutkan berdasarkan S, R, lalu kode)
-        usort($hasil, function (array $a, array $b): int {
-            return ($a['Q'] <=> $b['Q'])
-                ?: ($a['S'] <=> $b['S'])
-                ?: ($a['R'] <=> $b['R'])
-                ?: strcmp($a['destinasi']->kode, $b['destinasi']->kode);
+        // =====================================================================
+        // TAHAP 4: Pengurutan peringkat berdasarkan S, R, dan Q (nilai terkecil = #1)
+        // =====================================================================
+        $urutS = collect($hasilSementara)->sortBy('S')->values();
+        $rankSMap = [];
+        foreach ($urutS as $idx => $item) {
+            $rankSMap[$item['destinasi']->id] = $idx + 1;
+        }
+
+        $urutR = collect($hasilSementara)->sortBy('R')->values();
+        $rankRMap = [];
+        foreach ($urutR as $idx => $item) {
+            $rankRMap[$item['destinasi']->id] = $idx + 1;
+        }
+
+        // Urutkan utama berdasarkan Q terkecil (tie-breaker: S terkecil, lalu R terkecil)
+        usort($hasilSementara, function ($a, $b) {
+            if (abs($a['Q'] - $b['Q']) > 1e-12) {
+                return $a['Q'] <=> $b['Q'];
+            }
+            if (abs($a['S'] - $b['S']) > 1e-12) {
+                return $a['S'] <=> $b['S'];
+            }
+            return $a['R'] <=> $b['R'];
         });
 
-        // Tambahkan nomor peringkat 1..m
-        foreach ($hasil as $index => &$row) {
-            $row['peringkat'] = $index + 1;
+        $peringkat = [];
+        foreach ($hasilSementara as $index => $row) {
+            $dId = $row['destinasi']->id;
+            $peringkat[] = [
+                'peringkat'   => $index + 1,
+                'peringkat_S' => $rankSMap[$dId],
+                'peringkat_R' => $rankRMap[$dId],
+                'destinasi'   => $row['destinasi'],
+                'S'           => $row['S'],
+                'R'           => $row['R'],
+                'komponen_S'  => $row['komponen_S'],
+                'komponen_R'  => $row['komponen_R'],
+                'Q'           => $row['Q'],
+            ];
         }
-        unset($row);
 
-        // -----------------------------------------------------------------
-        // LANGKAH 6: Uji Solusi Kompromi (C1 & C2) & Kesimpulan
-        // -----------------------------------------------------------------
-        $kompromi = $this->ujiSolusiKompromi($hasil, $sPlus, $rPlus, $kategori);
+        // =====================================================================
+        // TAHAP 5: Solusi Alternatif Terbaik (Q Minimum) & Uji Kompromi C1, C2
+        // =====================================================================
+        $jumlahAlt = count($peringkat);
+        $terbaik   = $peringkat[0];
+        $kedua     = $peringkat[1] ?? null;
+
+        $dq          = $jumlahAlt > 1 ? (1.0 / ($jumlahAlt - 1)) : 0.0;
+        $selisihQ    = $kedua ? ($kedua['Q'] - $terbaik['Q']) : 0.0;
+        $c1Terpenuhi = $jumlahAlt > 1 && ($selisihQ + 1e-9 >= $dq);
+
+        $terbaikDiS  = abs($terbaik['S'] - $sMin) < 1e-9;
+        $terbaikDiR  = abs($terbaik['R'] - $rMin) < 1e-9;
+        $c2Terpenuhi = $terbaikDiS || $terbaikDiR;
+
+        $solusiKompromi = [$terbaik['destinasi']];
+        if ($c1Terpenuhi && $c2Terpenuhi) {
+            $statusSolusi = 'Solusi Terbaik (Q Minimum)';
+            $kesimpulan   = sprintf(
+                '%s (%s) terpilih sebagai destinasi wisata terbaik (Peringkat #1) karena memiliki nilai indeks VIKOR (Q) minimum sebesar %.4f (S = %.4f, R = %.4f).',
+                $terbaik['destinasi']->nama,
+                $terbaik['destinasi']->kode,
+                $terbaik['Q'],
+                $terbaik['S'],
+                $terbaik['R']
+            );
+        } elseif (! $c1Terpenuhi) {
+            $statusSolusi = 'Himpunan Solusi Kompromi';
+            for ($i = 1; $i < $jumlahAlt; $i++) {
+                if (($peringkat[$i]['Q'] - $terbaik['Q']) < $dq) {
+                    $solusiKompromi[] = $peringkat[$i]['destinasi'];
+                }
+            }
+            $daftarNama = collect($solusiKompromi)->pluck('nama')->implode(', ');
+            $kesimpulan = sprintf(
+                '%s (%s) memiliki nilai Q minimum (%.4f), namun syarat C1 tidak terpenuhi (selisih %.4f < DQ %.4f). Maka himpunan solusi kompromi mencakup: %s.',
+                $terbaik['destinasi']->nama,
+                $terbaik['destinasi']->kode,
+                $terbaik['Q'],
+                $selisihQ,
+                $dq,
+                $daftarNama
+            );
+        } else {
+            $statusSolusi = 'Himpunan Solusi Kompromi (A1 & A2)';
+            if ($kedua) {
+                $solusiKompromi[] = $kedua['destinasi'];
+            }
+            $kesimpulan = sprintf(
+                '%s (%s) unggul di nilai Q (%.4f), namun syarat stabilitas C2 tidak terpenuhi sehingga alternatif #1 (%s) dan #2 (%s) sama-sama direkomendasikan sebagai solusi kompromi.',
+                $terbaik['destinasi']->nama,
+                $terbaik['destinasi']->kode,
+                $terbaik['Q'],
+                $terbaik['destinasi']->nama,
+                $kedua ? $kedua['destinasi']->nama : '-'
+            );
+        }
 
         return [
             'status'              => true,
-            'kesiapan'            => $kesiapan,
             'parameter'           => [
                 'v'        => $v,
-                'kategori' => $kategori ?? 'Semua Kategori',
+                'kategori' => filled($kategori) ? $kategori : 'Semua Kategori',
             ],
             'destinasis'          => $destinasis,
             'kriterias'           => $kriterias,
+            'bobot_normalisasi'   => $bobotNormalisasi,
             'matriks_keputusan'   => $matriksKeputusan,
             'nilai_ideal'         => $nilaiIdeal,
             'matriks_normalisasi' => $matriksNormalisasi,
             'matriks_terbobot'    => $matriksTerbobot,
             'nilai_sr'            => $nilaiSR,
-            'batas_sr'            => [
-                'S_plus'  => $sPlus,
-                'S_minus' => $sMinus,
-                'R_plus'  => $rPlus,
-                'R_minus' => $rMinus,
+            'batas_sr'            => $batasSR,
+            'peringkat'           => $peringkat,
+            'kompromi'            => [
+                'jumlah_alternatif' => $jumlahAlt,
+                'DQ'                => $dq,
+                'selisih_q2_q1'     => $selisihQ,
+                'c1_terpenuhi'      => $c1Terpenuhi,
+                'c2_terpenuhi'      => $c2Terpenuhi,
+                'terbaik_di_S'      => $terbaikDiS,
+                'terbaik_di_R'      => $terbaikDiR,
+                'status_solusi'     => $statusSolusi,
+                'solusi_kompromi'   => $solusiKompromi,
+                'kesimpulan'        => $kesimpulan,
             ],
-            'peringkat'           => $hasil,
-            'kompromi'            => $kompromi,
         ];
-    }
-
-    /**
-     * Uji 2 syarat solusi kompromi VIKOR (Opricovic & Tzeng):
-     * - C1 (Acceptable Advantage): Q(A2) - Q(A1) >= DQ, dengan DQ = 1 / (m - 1)
-     * - C2 (Acceptable Stability): A1 juga terbaik pada S (S*) atau R (R*)
-     */
-    private function ujiSolusiKompromi(array $hasil, float $sPlus, float $rPlus, ?string $kategori): array
-    {
-        $m       = count($hasil);
-        $dq      = 1.0 / ($m - 1);
-        $rank1   = $hasil[0];
-        $rank2   = $hasil[1];
-        $selisih = $rank2['Q'] - $rank1['Q'];
-
-        // Toleransi 1e-12 untuk mencegah galat presisi floating-point
-        $c1Terpenuhi = ($selisih + 1e-12) >= $dq;
-        $terbaikDiS  = abs($rank1['S'] - $sPlus) < 1e-12;
-        $terbaikDiR  = abs($rank1['R'] - $rPlus) < 1e-12;
-        $c2Terpenuhi = $terbaikDiS || $terbaikDiR;
-
-        $solusiTerpilih = [];
-        $labelKategori  = $kategori ? "kategori {$kategori} " : '';
-
-        if ($c1Terpenuhi && $c2Terpenuhi) {
-            $solusiTerpilih = [$rank1];
-            $statusSolusi   = 'Solusi Tunggal Optimal';
-            $kesimpulan     = "Berdasarkan metode VIKOR untuk destinasi wisata {$labelKategori}Purwakarta, "
-                . "{$rank1['destinasi']->nama} ({$rank1['destinasi']->kode}) merupakan rekomendasi terbaik tunggal "
-                . 'dengan nilai indeks Q terkecil sebesar ' . number_format($rank1['Q'], 4)
-                . ' karena memenuhi syarat Acceptable Advantage (C1) dan Acceptable Stability (C2).';
-        } elseif ($c1Terpenuhi && ! $c2Terpenuhi) {
-            $solusiTerpilih = [$rank1, $rank2];
-            $statusSolusi   = 'Solusi Kompromi (2 Alternatif)';
-            $kesimpulan     = "Syarat Acceptable Advantage (C1) terpenuhi, tetapi Acceptable Stability (C2) tidak terpenuhi. "
-                . 'Sesuai aturan VIKOR, solusi kompromi terbaik terdiri dari 2 destinasi teratas, yaitu '
-                . "{$rank1['destinasi']->nama} (Q = " . number_format($rank1['Q'], 4) . ') dan '
-                . "{$rank2['destinasi']->nama} (Q = " . number_format($rank2['Q'], 4) . ').';
-        } else {
-            // C1 tidak terpenuhi: kumpulkan seluruh alternatif yang memenuhi Q(Am) - Q(A1) < DQ
-            foreach ($hasil as $item) {
-                if (($item['Q'] - $rank1['Q']) < ($dq - 1e-12)) {
-                    $solusiTerpilih[] = $item;
-                }
-            }
-
-            // Pastikan minimal memuat peringkat 1 dan 2
-            if (count($solusiTerpilih) < 2) {
-                $solusiTerpilih = [$rank1, $rank2];
-            }
-
-            $daftarNama   = collect($solusiTerpilih)
-                ->map(fn ($item) => "{$item['destinasi']->nama} (Q = " . number_format($item['Q'], 4) . ')')
-                ->implode(', ');
-            $statusSolusi = 'Solusi Kompromi (' . count($solusiTerpilih) . ' Alternatif)';
-            $kesimpulan   = "Syarat Acceptable Advantage (C1) tidak terpenuhi karena selisih Q(A2) - Q(A1) = "
-                . number_format($selisih, 4) . ' lebih kecil dari DQ = ' . number_format($dq, 4) . '. '
-                . 'Sesuai aturan VIKOR, seluruh destinasi berikut direkomendasikan sebagai himpunan solusi kompromi terbaik: '
-                . "{$daftarNama}.";
-        }
-
-        return [
-            'jumlah_alternatif' => $m,
-            'DQ'                => $dq,
-            'selisih_q2_q1'     => $selisih,
-            'c1_terpenuhi'      => $c1Terpenuhi,
-            'c2_terpenuhi'      => $c2Terpenuhi,
-            'terbaik_di_S'      => $terbaikDiS,
-            'terbaik_di_R'      => $terbaikDiR,
-            'status_solusi'     => $statusSolusi,
-            'solusi_terpilih'   => $solusiTerpilih,
-            'kesimpulan'        => $kesimpulan,
-        ];
-    }
-
-    /**
-     * Ambil daftar destinasi (semua atau per kategori tertentu).
-     */
-    private function ambilDestinasi(?string $kategori = null): Collection
-    {
-        return Destinasi::when(
-            filled($kategori) && $kategori !== 'semua',
-            fn ($query) => $query->where('kategori', $kategori)
-        )->orderBy('kode')->get();
     }
 }

@@ -25,7 +25,7 @@ Route::middleware('auth')->group(function () {
     // Data Master
     Route::resource('destinasi', DestinasiController::class)->except(['show']);
     Route::post('/kriteria/normalisasi', [KriteriaController::class, 'normalisasi'])->name('kriteria.normalisasi');
-    Route::resource('kriteria', KriteriaController::class)->except(['show']);
+    Route::resource('kriteria', KriteriaController::class)->parameters(['kriteria' => 'kriteria'])->except(['show']);
 
     // Matriks Penilaian
     Route::get('/penilaian', [PenilaianController::class, 'index'])->name('penilaian.index');
@@ -33,6 +33,7 @@ Route::middleware('auth')->group(function () {
 
     // Perhitungan & Export VIKOR
     Route::get('/vikor', [VikorController::class, 'index'])->name('vikor.index');
+    Route::get('/hasil-perhitungan', [VikorController::class, 'hasil'])->name('vikor.hasil');
     Route::get('/vikor/cetak', [VikorController::class, 'cetak'])->name('vikor.cetak');
     Route::get('/vikor/export-csv', [VikorController::class, 'exportCsv'])->name('vikor.exportCsv');
 });

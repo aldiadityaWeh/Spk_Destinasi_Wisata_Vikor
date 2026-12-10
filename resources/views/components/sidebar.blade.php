@@ -87,11 +87,20 @@
             <ul class="space-y-1">
                 <li>
                     <a href="{{ route('vikor.index') }}" title="Perhitungan VIKOR"
-                        class="sidebar-nav-link flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm transition {{ request()->routeIs('vikor.*') ? 'bg-teal-700 font-semibold text-white shadow-sm' : 'font-medium text-slate-200 hover:bg-slate-800/70 hover:text-white' }}">
+                        class="sidebar-nav-link flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm transition {{ request()->routeIs('vikor.index') ? 'bg-teal-700 font-semibold text-white shadow-sm' : 'font-medium text-slate-200 hover:bg-slate-800/70 hover:text-white' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                         </svg>
                         <span class="sidebar-label truncate">Perhitungan VIKOR</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('vikor.hasil') }}" title="Hasil Perhitungan"
+                        class="sidebar-nav-link flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm transition {{ request()->routeIs('vikor.hasil') ? 'bg-teal-700 font-semibold text-white shadow-sm' : 'font-medium text-slate-200 hover:bg-slate-800/70 hover:text-white' }}">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span class="sidebar-label truncate">Hasil Perhitungan</span>
                     </a>
                 </li>
             </ul>
@@ -132,11 +141,14 @@
     </nav>
 
     {{-- Footer: Tombol Logout --}}
-    <div class="border-t border-slate-800/80 p-3">
-        <form method="POST" action="{{ route('logout') }}">
+   <div class="border-t border-slate-800/80 p-3">
+        <form method="POST" action="{{ route('logout') }}"
+            data-confirm-title="Keluar"
+            data-confirm="Apakah Anda yakin ingin keluar?"
+            data-confirm-ok="Ya, Keluar">
             @csrf
-            <button type="submit" title="Keluar (Logout)"
-                class="sidebar-nav-link flex w-full cursor-pointer items-center gap-3 rounded-lg border border-slate-700/80 bg-slate-800/40 px-3.5 py-2 text-sm font-semibold text-rose-300 transition hover:border-rose-500/70 hover:bg-rose-600/20 hover:text-rose-200">
+            <button type="submit" title="Keluar"
+                class="sidebar-nav-link flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-slate-700/80 bg-slate-800/40 px-3.5 py-2 text-sm font-semibold text-rose-300 transition hover:border-rose-500/70 hover:bg-rose-600/20 hover:text-rose-200">
                 <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                 </svg>

@@ -1,75 +1,13 @@
 <x-app-layout title="Perhitungan VIKOR">
 
-    {{-- Header Halaman & Tombol Aksi --}}
-    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    {{-- Header Halaman --}}
+    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">Perhitungan Metode VIKOR</h1>
             <p class="mt-0.5 text-sm text-slate-500">
-                Proses komputasi lengkap (Langkah 1&ndash;6) beserta pengujian solusi kompromi C<sub>1</sub> &amp; C<sub>2</sub>.
+                Langkah-langkah perhitungan Vikor
             </p>
         </div>
-
-        @if ($hasil['status'])
-            <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('vikor.exportCsv', ['v' => $v, 'kategori' => $kategori]) }}"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-700">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <span>Export CSV / Excel</span>
-                </a>
-                <a href="{{ route('vikor.cetak', ['v' => $v, 'kategori' => $kategori]) }}" target="_blank"
-                    class="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                    </svg>
-                    <span>Cetak / Simpan PDF</span>
-                </a>
-            </div>
-        @endif
-    </div>
-
-    {{-- Panel Kontrol Parameter (Kategori & Bobot Strategi v) --}}
-    <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <form method="GET" action="{{ route('vikor.index') }}" class="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-end">
-            <div class="sm:col-span-5">
-                <label for="kategori" class="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Filter Kategori Wisata
-                </label>
-                <select id="kategori" name="kategori"
-                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20">
-                    <option value="">Semua Kategori Destinasi</option>
-                    @foreach ($kategoriList as $kat)
-                        <option value="{{ $kat }}" @selected($kategori === $kat)>{{ $kat }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="sm:col-span-4">
-                <label for="v" class="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Bobot Strategi Utilitas (v) &mdash; <span class="font-normal text-slate-400">0.0 s.d. 1.0</span>
-                </label>
-                <input type="number" id="v" name="v" step="0.1" min="0" max="1"
-                    value="{{ number_format($v, 1, '.', '') }}"
-                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20">
-            </div>
-
-            <div class="flex items-center gap-2 sm:col-span-3">
-                <button type="submit"
-                    class="flex-1 cursor-pointer rounded-xl bg-[#0d1526] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800">
-                    Hitung Ulang
-                </button>
-                @if ($kategori || abs($v - 0.5) > 0.001)
-                    <a href="{{ route('vikor.index') }}"
-                        class="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
-                        Reset
-                    </a>
-                @endif
-            </div>
-        </form>
-        <p class="mt-2.5 text-[11px] text-slate-400">
-            Nilai baku <strong>v = 0.5</strong> (konsensus seimbang). Nilai <strong>v &gt; 0.5</strong> memprioritaskan utilitas kelompok (S), sedangkan <strong>v &lt; 0.5</strong> memprioritaskan penyesalan individu minimum (R).
-        </p>
     </div>
 
     {{-- Jika Data Belum Siap --}}
@@ -101,116 +39,394 @@
         </div>
     @else
         @php
-            // Langsung ambil seluruh hasil perhitungan dari VikorService (tanpa query/hitung ulang)
-            $destinasis       = $hasil['destinasis'];
-            $kriterias        = $hasil['kriterias'];
-            $matriksKeputusan = $hasil['matriks_keputusan'];
-            $nilaiIdeal       = $hasil['nilai_ideal'];
-            $matriksTerbobot  = $hasil['matriks_terbobot'];
-            $nilaiSR          = $hasil['nilai_sr'];
-            $batasSR          = $hasil['batas_sr'];
-            $peringkat        = $hasil['peringkat'];
-            $kompromi         = $hasil['kompromi'];
-            $terbaik          = $peringkat[0] ?? null;
+            $destinasis         = $hasil['destinasis'];
+            $kriterias          = $hasil['kriterias'];
+            $bobotNormalisasi   = $hasil['bobot_normalisasi'];
+            $matriksKeputusan   = $hasil['matriks_keputusan'];
+            $nilaiIdeal         = $hasil['nilai_ideal'];
+            $matriksNormalisasi = $hasil['matriks_normalisasi'];
+            $matriksTerbobot    = $hasil['matriks_terbobot'];
+            $nilaiSR            = $hasil['nilai_sr'];
+            $batasSR            = $hasil['batas_sr'];
+            $peringkat          = $hasil['peringkat'];
 
             $formatAngka = fn (float $angka): string => rtrim(rtrim(number_format($angka, 4, '.', ''), '0'), '.');
+            $urutKode    = collect($peringkat)->sortBy(fn ($r) => $r['destinasi']->id)->values();
         @endphp
 
-        {{-- HERO KESIMPULAN REKOMENDASI --}}
-        <div class="mb-6 rounded-2xl border border-teal-500/30 bg-gradient-to-br from-[#0d1526] via-slate-900 to-[#0f2933] p-6 text-white shadow-lg">
-            <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                <div class="max-w-3xl">
-                    <div class="mb-2.5 flex flex-wrap items-center gap-2">
-                        <span class="rounded-full bg-teal-500/20 px-3 py-0.5 text-xs font-bold text-teal-300">
-                            {{ $kompromi['status_solusi'] }}
-                        </span>
-                        <span class="rounded-full bg-white/10 px-3 py-0.5 text-xs font-medium text-slate-300">
-                            Kategori: {{ $hasil['parameter']['kategori'] }}
-                        </span>
-                        <span class="rounded-full bg-white/10 px-3 py-0.5 font-mono text-xs font-medium text-slate-300">
-                            v = {{ number_format($v, 2) }}
-                        </span>
-                    </div>
+        <div class="space-y-5">
 
-                    @if ($terbaik)
-                        <h2 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-                            Rekomendasi #1: {{ $terbaik['destinasi']->nama }} ({{ $terbaik['destinasi']->kode }})
-                        </h2>
-                    @endif
-
-                    <p class="mt-2 text-sm leading-relaxed text-slate-300">
-                        {{ $kompromi['kesimpulan'] }}
-                    </p>
-                </div>
-
-                @if ($terbaik)
-                    <div class="grid shrink-0 grid-cols-3 gap-2.5 sm:gap-3">
-                        <div class="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-center">
-                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Nilai S</p>
-                            <p class="mt-1 font-mono text-base font-bold tabular-nums text-white">{{ number_format($terbaik['S'], 4) }}</p>
-                        </div>
-                        <div class="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-center">
-                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Nilai R</p>
-                            <p class="mt-1 font-mono text-base font-bold tabular-nums text-white">{{ number_format($terbaik['R'], 4) }}</p>
-                        </div>
-                        <div class="rounded-xl border border-teal-400/40 bg-teal-500/20 px-4 py-3 text-center">
-                            <p class="text-[10px] font-semibold uppercase tracking-wider text-teal-200">Indeks Q</p>
-                            <p class="mt-1 font-mono text-base font-extrabold tabular-nums text-teal-300">{{ number_format($terbaik['Q'], 4) }}</p>
-                        </div>
-                    </div>
-                @endif
-            </div>
-        </div>
-
-        {{-- HASIL UTAMA: LANGKAH 5 & 6 (PERINGKAT AKHIR & UJI KOMPROMI) --}}
-        <div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {{-- Tabel Peringkat Akhir --}}
-            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-8">
+            {{-- DATA AWAL: Matriks Keputusan (X) & Nilai Terbaik (x+) / Terburuk (x-) --}}
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-200 px-5 py-4">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Langkah 5 &mdash; Hasil Akhir</span>
-                    <h3 class="text-base font-bold text-slate-900">Pemeringkatan Indeks VIKOR (Q<sub>i</sub>)</h3>
-                    <p class="text-xs text-slate-500">Diurutkan dari nilai Q terkecil (paling mendekati solusi ideal) ke terbesar.</p>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Data Awal</span>
+                    <h3 class="text-base font-bold text-slate-900">Matriks Keputusan (X) &amp; Nilai Terbaik (x<sub>j</sub><sup>+</sup>) / Terburuk (x<sub>j</sub><sup>&minus;</sup>)</h3>
+
+                    <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700">
+                        <span class="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800">Rumus</span>
+                        <span class="font-mono">
+                            <strong class="font-sans text-emerald-700">Benefit:</strong>
+                            x<sub>j</sub><sup>+</sup> = max(x<sub>ij</sub>), &nbsp; x<sub>j</sub><sup>&minus;</sup> = min(x<sub>ij</sub>)
+                        </span>
+                        <span class="hidden text-slate-300 sm:inline">|</span>
+                        <span class="font-mono">
+                            <strong class="font-sans text-rose-700">Cost:</strong>
+                            x<sub>j</sub><sup>+</sup> = min(x<sub>ij</sub>), &nbsp; x<sub>j</sub><sup>&minus;</sup> = max(x<sub>ij</sub>)
+                        </span>
+                    </div>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+
+                <div class="p-3 sm:p-4">
+                    <table class="w-full table-fixed border-separate border-spacing-0 text-left text-xs sm:text-sm">
+                        <thead>
                             <tr>
-                                <th class="px-5 py-3.5 font-semibold">Rank</th>
-                                <th class="px-4 py-3.5 font-semibold">Kode</th>
-                                <th class="px-4 py-3.5 font-semibold">Destinasi Wisata</th>
-                                <th class="px-4 py-3.5 text-right font-semibold">S<sub>i</sub></th>
-                                <th class="px-4 py-3.5 text-right font-semibold">R<sub>i</sub></th>
-                                <th class="px-5 py-3.5 text-right font-semibold">Indeks Q<sub>i</sub></th>
+                                <th class="w-12 bg-white pb-1.5"></th>
+                                <th class="w-40 bg-white pb-1.5 lg:w-52"></th>
+                                @foreach ($kriterias as $k)
+                                    <th class="bg-white px-1 pb-1.5 text-center align-bottom">
+                                        <div class="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-tight {{ $k->tipe === 'benefit' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-rose-200 bg-rose-50 text-rose-700' }}">
+                                            <span>{{ ucfirst($k->tipe) }}</span>
+                                            <span class="opacity-40">&bull;</span>
+                                            <span class="font-mono tabular-nums">{{ number_format($bobotNormalisasi[$k->id], 2) }}</span>
+                                        </div>
+                                    </th>
+                                @endforeach
+                            </tr>
+
+                            <tr>
+                                <th class="w-12 rounded-tl-xl border-y border-l border-r border-teal-600 bg-teal-700 px-2 py-2.5 text-center align-middle text-xs font-bold uppercase tracking-wider text-white sm:text-sm">
+                                    A
+                                </th>
+                                <th class="w-40 border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-left align-middle text-xs font-bold uppercase tracking-wider text-white sm:text-sm lg:w-52">
+                                    Alternatif
+                                </th>
+                                @foreach ($kriterias as $k)
+                                    @php
+                                        $namaBersih = trim(preg_replace('/\s*\([^)]*\)/', '', $k->nama));
+                                    @endphp
+                                    <th class="border-y border-r border-teal-600 bg-teal-700 px-2 py-2 text-center align-middle {{ $loop->last ? 'rounded-tr-xl' : '' }}">
+                                        <div class="flex flex-col items-center justify-center gap-0.5">
+                                            <span class="rounded bg-white/15 px-2 py-0.5 font-mono text-xs font-extrabold tracking-wide text-white">
+                                                {{ $k->kode }}
+                                            </span>
+                                            <span class="break-words text-[11px] font-bold leading-tight text-teal-50 sm:text-xs" title="{{ $k->nama }}">
+                                                {{ $namaBersih }}
+                                            </span>
+                                        </div>
+                                    </th>
+                                @endforeach
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200">
-                            @foreach ($peringkat as $row)
-                                <tr class="transition hover:bg-slate-50/80 {{ $row['peringkat'] === 1 ? 'bg-teal-50/40' : '' }}">
-                                    <td class="px-5 py-3.5 font-bold">
-                                        @if ($row['peringkat'] === 1)
-                                            <span class="inline-flex rounded-full bg-teal-600 px-2.5 py-0.5 text-xs font-bold text-white">
-                                                #1
+                        <tbody>
+                            @foreach ($destinasis as $destinasi)
+                                <tr class="group">
+                                    <td class="border-b border-l border-r border-slate-300 bg-white px-2 py-2 text-center align-middle font-mono font-bold text-teal-800 group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        {{ $destinasi->kode }}
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 bg-white px-3 py-2 align-middle group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        <p class="truncate font-semibold leading-tight text-slate-900" title="{{ $destinasi->nama }}">
+                                            {{ $destinasi->nama }}
+                                        </p>
+                                    </td>
+                                    @foreach ($kriterias as $k)
+                                        <td class="border-b border-r border-slate-300 bg-white px-2 py-2 text-center align-middle font-mono text-xs tabular-nums text-slate-700 group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                            {{ $formatAngka((float) ($matriksKeputusan[$destinasi->id][$k->id] ?? 0)) }}
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="font-mono text-xs tabular-nums">
+                            <tr class="text-teal-800">
+                                <td colspan="2" class="border-b border-l border-r border-slate-300 bg-teal-50/80 px-3 py-2 font-sans font-bold">
+                                    Nilai Terbaik (x<sub>j</sub><sup>+</sup>)
+                                </td>
+                                @foreach ($kriterias as $k)
+                                    <td class="border-b border-r border-slate-300 bg-teal-50/80 px-2 py-2 text-center font-bold">
+                                        {{ $formatAngka((float) $nilaiIdeal[$k->id]['x_plus']) }}
+                                    </td>
+                                @endforeach
+                            </tr>
+                            <tr class="text-rose-700">
+                                <td colspan="2" class="rounded-bl-xl border-b border-l border-r border-slate-300 bg-rose-50/70 px-3 py-2 font-sans font-bold">
+                                    Nilai Terburuk (x<sub>j</sub><sup>&minus;</sup>)
+                                </td>
+                                @foreach ($kriterias as $k)
+                                    <td class="border-b border-r border-slate-300 bg-rose-50/70 px-2 py-2 text-center font-bold {{ $loop->last ? 'rounded-br-xl' : '' }}">
+                                        {{ $formatAngka((float) $nilaiIdeal[$k->id]['x_minus']) }}
+                                    </td>
+                                @endforeach
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            {{-- TAHAP 1: Matriks Hasil Normalisasi (R_ij) --}}
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-200 px-5 py-4">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Tahap 1 &mdash; Normalisasi</span>
+                    <h3 class="text-base font-bold text-slate-900">Matriks Hasil Normalisasi (R)</h3>
+
+                    <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+                        <span class="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800">Rumus</span>
+                        <div class="inline-flex items-center font-mono text-sm font-semibold text-slate-900">
+                            <span>r<sub>ij</sub>&nbsp;=&nbsp;</span>
+                            <span class="inline-flex flex-col items-center leading-tight">
+                                <span class="border-b border-slate-800 px-1.5 pb-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>ij</sub></span>
+                                <span class="px-1.5 pt-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>j</sub><sup>&minus;</sup></span>
+                            </span>
+                        </div>
+                        <span class="text-slate-500">
+                            di mana <strong class="font-mono text-slate-700">x<sub>j</sub><sup>+</sup></strong> = elemen terbaik kriteria j, <strong class="font-mono text-slate-700">x<sub>j</sub><sup>&minus;</sup></strong> = elemen terburuk kriteria j.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="p-3 sm:p-4">
+                    <table class="w-full table-fixed border-separate border-spacing-0 text-left text-xs sm:text-sm">
+                        <thead>
+                            <tr>
+                                <th class="w-12 rounded-tl-xl border-y border-l border-r border-teal-600 bg-teal-700 px-2 py-2.5 text-center align-middle text-xs font-bold uppercase tracking-wider text-white sm:text-sm">
+                                    A
+                                </th>
+                                <th class="w-40 border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-left align-middle text-xs font-bold uppercase tracking-wider text-white sm:text-sm lg:w-52">
+                                    Alternatif
+                                </th>
+                                @foreach ($kriterias as $k)
+                                    @php
+                                        $namaBersih = trim(preg_replace('/\s*\([^)]*\)/', '', $k->nama));
+                                    @endphp
+                                    <th class="border-y border-r border-teal-600 bg-teal-700 px-2 py-2 text-center align-middle {{ $loop->last ? 'rounded-tr-xl' : '' }}" title="{{ $k->nama }}">
+                                        <div class="flex flex-col items-center justify-center gap-0.5">
+                                            <span class="rounded bg-white/15 px-2 py-0.5 font-mono text-xs font-extrabold tracking-wide text-white">
+                                                {{ $k->kode }}
                                             </span>
-                                        @else
-                                            <span class="font-mono text-slate-600">#{{ $row['peringkat'] }}</span>
-                                        @endif
+                                            <span class="break-words text-[11px] font-bold leading-tight text-teal-50 sm:text-xs">
+                                                {{ $namaBersih }}
+                                            </span>
+                                        </div>
+                                    </th>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($destinasis as $destinasi)
+                                @php $barisTerakhir = $loop->last; @endphp
+                                <tr class="group">
+                                    <td class="border-b border-l border-r border-slate-300 bg-white px-2 py-2 text-center align-middle font-mono font-bold text-teal-800 group-even:bg-slate-50/70 group-hover:bg-teal-50/40 {{ $barisTerakhir ? 'rounded-bl-xl' : '' }}">
+                                        {{ $destinasi->kode }}
                                     </td>
-                                    <td class="px-4 py-3.5">
-                                        <span class="inline-flex rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-700">
-                                            {{ $row['destinasi']->kode }}
+                                    <td class="border-b border-r border-slate-300 bg-white px-3 py-2 align-middle group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        <p class="truncate font-semibold leading-tight text-slate-900" title="{{ $destinasi->nama }}">
+                                            {{ $destinasi->nama }}
+                                        </p>
+                                    </td>
+                                    @foreach ($kriterias as $k)
+                                        <td class="border-b border-r border-slate-300 bg-white px-2 py-2 text-center align-middle font-mono text-xs tabular-nums text-slate-700 group-even:bg-slate-50/70 group-hover:bg-teal-50/40 {{ $barisTerakhir && $loop->last ? 'rounded-br-xl' : '' }}">
+                                            {{ number_format((float) ($matriksNormalisasi[$destinasi->id][$k->id] ?? 0), 4) }}
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- TAHAP 2: Perkalian Bobot (w_j * r_ij) & Menghitung Nilai S dan R --}}
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-200 px-5 py-4">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Tahap 2 &mdash; Menghitung Nilai S dan R</span>
+                    <h3 class="text-base font-bold text-slate-900">Matriks Normalisasi Terbobot (w<sub>j</sub> &times; r<sub>ij</sub>), Nilai S<sub>i</sub>, dan Nilai R<sub>i</sub></h3>
+
+                    <div class="mt-2.5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+                        <span class="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800">Rumus</span>
+
+                        <div class="inline-flex items-center font-mono text-sm font-semibold text-slate-900">
+                            <span>S<sub>i</sub>&nbsp;=&nbsp;&Sigma;<sub>j=1</sub><sup>n</sup>&nbsp;w<sub>j</sub>&nbsp;&middot;&nbsp;</span>
+                            <span class="inline-flex flex-col items-center leading-tight">
+                                <span class="border-b border-slate-800 px-1.5 pb-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>ij</sub></span>
+                                <span class="px-1.5 pt-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>j</sub><sup>&minus;</sup></span>
+                            </span>
+                        </div>
+
+                        <span class="hidden text-slate-300 sm:inline">|</span>
+
+                        <div class="inline-flex items-center font-mono text-sm font-semibold text-slate-900">
+                            <span>R<sub>i</sub>&nbsp;=&nbsp;max<sub>j</sub>&nbsp;[&nbsp;w<sub>j</sub>&nbsp;&middot;&nbsp;</span>
+                            <span class="inline-flex flex-col items-center leading-tight">
+                                <span class="border-b border-slate-800 px-1.5 pb-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>ij</sub></span>
+                                <span class="px-1.5 pt-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>j</sub><sup>&minus;</sup></span>
+                            </span>
+                            <span>&nbsp;]</span>
+                        </div>
+
+                        <span class="text-slate-500">
+                            dengan <strong class="font-mono text-slate-700">&Sigma;w<sub>j</sub> = 1</strong> (w<sub>j</sub> = bobot kriteria j).
+                        </span>
+                    </div>
+                </div>
+
+                <div class="p-3 sm:p-4">
+                    <table class="w-full table-fixed border-separate border-spacing-0 text-left text-xs sm:text-sm">
+                        <thead>
+                            <tr>
+                                <th class="w-12 bg-white pb-1.5"></th>
+                                <th class="w-36 bg-white pb-1.5 lg:w-48"></th>
+                                @foreach ($kriterias as $k)
+                                    <th class="bg-white px-1 pb-1.5 text-center align-bottom">
+                                        <span class="inline-flex items-center rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-teal-800">
+                                            w = {{ number_format($bobotNormalisasi[$k->id], 2) }}
                                         </span>
+                                    </th>
+                                @endforeach
+                                <th class="w-24 bg-white pb-1.5"></th>
+                                <th class="w-24 bg-white pb-1.5"></th>
+                            </tr>
+
+                            <tr>
+                                <th class="w-12 rounded-tl-xl border-y border-l border-r border-teal-600 bg-teal-700 px-2 py-2.5 text-center align-middle text-xs font-bold uppercase tracking-wider text-white sm:text-sm">
+                                    A
+                                </th>
+                                <th class="w-36 border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-left align-middle text-xs font-bold uppercase tracking-wider text-white sm:text-sm lg:w-48">
+                                    Alternatif
+                                </th>
+                                @foreach ($kriterias as $k)
+                                    <th class="border-y border-r border-teal-600 bg-teal-700 px-2 py-2.5 text-center align-middle font-mono text-xs font-extrabold text-white sm:text-sm" title="{{ $k->nama }}">
+                                        {{ $k->kode }}
+                                    </th>
+                                @endforeach
+                                <th class="w-24 border-y border-r border-teal-600 bg-teal-800 px-2 py-2.5 text-center align-middle text-xs font-bold text-teal-100">
+                                    Nilai S<sub>i</sub>
+                                </th>
+                                <th class="w-24 rounded-tr-xl border-y border-r border-teal-600 bg-[#0d1526] px-2 py-2.5 text-center align-middle text-xs font-bold text-white">
+                                    Nilai R<sub>i</sub>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($destinasis as $destinasi)
+                                <tr class="group">
+                                    <td class="border-b border-l border-r border-slate-300 bg-white px-2 py-2 text-center align-middle font-mono font-bold text-teal-800 group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        {{ $destinasi->kode }}
                                     </td>
-                                    <td class="px-4 py-3.5">
-                                        <p class="font-semibold text-slate-900">{{ $row['destinasi']->nama }}</p>
-                                        <p class="text-[11px] text-slate-400">{{ $row['destinasi']->kategori }}</p>
+                                    <td class="border-b border-r border-slate-300 bg-white px-3 py-2 align-middle group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        <p class="truncate font-semibold leading-tight text-slate-900" title="{{ $destinasi->nama }}">
+                                            {{ $destinasi->nama }}
+                                        </p>
                                     </td>
-                                    <td class="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-slate-600">
-                                        {{ number_format($row['S'], 4) }}
+                                    @foreach ($kriterias as $k)
+                                        <td class="border-b border-r border-slate-300 bg-white px-1.5 py-2 text-center align-middle font-mono text-xs tabular-nums text-slate-600 group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                            {{ number_format((float) ($matriksTerbobot[$destinasi->id][$k->id] ?? 0), 4) }}
+                                        </td>
+                                    @endforeach
+                                    <td class="border-b border-r border-slate-300 bg-teal-50/60 px-2 py-2 text-center align-middle font-mono text-xs font-bold tabular-nums text-teal-800">
+                                        {{ number_format((float) $nilaiSR[$destinasi->id]['S'], 4) }}
                                     </td>
-                                    <td class="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-slate-600">
-                                        {{ number_format($row['R'], 4) }}
+                                    <td class="border-b border-r border-slate-300 bg-slate-100/80 px-2 py-2 text-center align-middle font-mono text-xs font-bold tabular-nums text-slate-800">
+                                        {{ number_format((float) $nilaiSR[$destinasi->id]['R'], 4) }}
                                     </td>
-                                    <td class="px-5 py-3.5 text-right font-mono text-xs font-extrabold tabular-nums {{ $row['peringkat'] === 1 ? 'text-teal-700' : 'text-slate-900' }}">
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="font-mono text-xs tabular-nums">
+                            <tr class="text-teal-800">
+                                <td colspan="{{ $kriterias->count() + 2 }}" class="border-b border-l border-r border-slate-300 bg-teal-50/80 px-3 py-2 text-right font-sans font-bold">
+                                    MIN (S<sup>&minus;</sup> &amp; R<sup>&minus;</sup>)
+                                </td>
+                                <td class="border-b border-r border-slate-300 bg-teal-50/80 px-2 py-2 text-center font-bold">
+                                    {{ number_format($batasSR['S_min'], 4) }}
+                                </td>
+                                <td class="border-b border-r border-slate-300 bg-teal-50/80 px-2 py-2 text-center font-bold">
+                                    {{ number_format($batasSR['R_min'], 4) }}
+                                </td>
+                            </tr>
+                            <tr class="text-slate-800">
+                                <td colspan="{{ $kriterias->count() + 2 }}" class="rounded-bl-xl border-b border-l border-r border-slate-300 bg-slate-100 px-3 py-2 text-right font-sans font-bold">
+                                    MAX (S<sup>+</sup> &amp; R<sup>+</sup>)
+                                </td>
+                                <td class="border-b border-r border-slate-300 bg-slate-100 px-2 py-2 text-center font-bold">
+                                    {{ number_format($batasSR['S_max'], 4) }}
+                                </td>
+                                <td class="rounded-br-xl border-b border-r border-slate-300 bg-slate-100 px-2 py-2 text-center font-bold">
+                                    {{ number_format($batasSR['R_max'], 4) }}
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            {{-- TAHAP 3: Menentukan Nilai Indeks (Q_i) --}}
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-200 px-5 py-4">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Tahap 3 &mdash; Menentukan Nilai Indeks</span>
+                    <h3 class="text-base font-bold text-slate-900">Perhitungan Indeks VIKOR (Q<sub>i</sub>)</h3>
+
+                    <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+                        <span class="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800">Rumus</span>
+                        <div class="inline-flex flex-wrap items-center font-mono text-sm font-semibold text-slate-900">
+                            <span>Q<sub>i</sub>&nbsp;=&nbsp;[&nbsp;</span>
+                            <span class="inline-flex flex-col items-center leading-tight">
+                                <span class="border-b border-slate-800 px-1.5 pb-0.5">S<sub>i</sub> &minus; S<sup>&minus;</sup></span>
+                                <span class="px-1.5 pt-0.5">S<sup>+</sup> &minus; S<sup>&minus;</sup></span>
+                            </span>
+                            <span>&nbsp;]&nbsp;&middot;&nbsp;v&nbsp;+&nbsp;[&nbsp;</span>
+                            <span class="inline-flex flex-col items-center leading-tight">
+                                <span class="border-b border-slate-800 px-1.5 pb-0.5">R<sub>i</sub> &minus; R<sup>&minus;</sup></span>
+                                <span class="px-1.5 pt-0.5">R<sup>+</sup> &minus; R<sup>&minus;</sup></span>
+                            </span>
+                            <span>&nbsp;]&nbsp;&middot;&nbsp;(1 &minus; v)</span>
+                        </div>
+                        <span class="font-mono text-[11px] text-slate-500">
+                            v = {{ number_format($v, 2) }}, &nbsp; (1 &minus; v) = {{ number_format(1 - $v, 2) }}, &nbsp;
+                            S<sup>&minus;</sup> = {{ number_format($batasSR['S_min'], 4) }}, &nbsp; S<sup>+</sup> = {{ number_format($batasSR['S_max'], 4) }}, &nbsp;
+                            R<sup>&minus;</sup> = {{ number_format($batasSR['R_min'], 4) }}, &nbsp; R<sup>+</sup> = {{ number_format($batasSR['R_max'], 4) }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="p-3 sm:p-4">
+                    <table class="w-full table-fixed border-separate border-spacing-0 text-left text-xs sm:text-sm">
+                        <thead>
+                            <tr>
+                                <th class="w-14 rounded-tl-xl border-y border-l border-r border-teal-600 bg-teal-700 px-2 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white">
+                                    A
+                                </th>
+                                <th class="border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-white">
+                                    Alternatif
+                                </th>
+                                <th class="w-40 border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-center text-xs font-bold text-white sm:w-48">
+                                    (S<sub>i</sub> &minus; S<sup>&minus;</sup>) / (S<sup>+</sup> &minus; S<sup>&minus;</sup>)
+                                </th>
+                                <th class="w-40 border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-center text-xs font-bold text-white sm:w-48">
+                                    (R<sub>i</sub> &minus; R<sup>&minus;</sup>) / (R<sup>+</sup> &minus; R<sup>&minus;</sup>)
+                                </th>
+                                <th class="w-28 rounded-tr-xl border-y border-r border-teal-600 bg-teal-800 px-3 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-teal-100 sm:w-32">
+                                    Indeks Q<sub>i</sub>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($urutKode as $row)
+                                @php $barisTerakhir = $loop->last; @endphp
+                                <tr class="group">
+                                    <td class="border-b border-l border-r border-slate-300 bg-white px-2 py-2 text-center align-middle font-mono font-bold text-teal-800 group-even:bg-slate-50/70 group-hover:bg-teal-50/40 {{ $barisTerakhir ? 'rounded-bl-xl' : '' }}">
+                                        {{ $row['destinasi']->kode }}
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 bg-white px-3 py-2 align-middle group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        <p class="truncate font-semibold leading-tight text-slate-900" title="{{ $row['destinasi']->nama }}">
+                                            {{ $row['destinasi']->nama }}
+                                        </p>
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 bg-white px-3 py-2 text-center align-middle font-mono text-xs tabular-nums text-slate-700 group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        {{ number_format($row['komponen_S'], 4) }}
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 bg-white px-3 py-2 text-center align-middle font-mono text-xs tabular-nums text-slate-700 group-even:bg-slate-50/70 group-hover:bg-teal-50/40">
+                                        {{ number_format($row['komponen_R'], 4) }}
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 bg-teal-50/60 px-3 py-2 text-center align-middle font-mono text-xs font-extrabold tabular-nums text-teal-800 {{ $barisTerakhir ? 'rounded-br-xl' : '' }}">
                                         {{ number_format($row['Q'], 4) }}
                                     </td>
                                 </tr>
@@ -220,185 +436,98 @@
                 </div>
             </div>
 
-            {{-- Kartu Uji Solusi Kompromi (Langkah 6: C1 & C2) --}}
-            <div class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-4">
-                <div>
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Langkah 6 &mdash; Validasi</span>
-                    <h3 class="text-base font-bold text-slate-900">Pengujian Solusi Kompromi</h3>
-                    <p class="mt-0.5 text-xs text-slate-500">Memastikan peringkat #1 unggul secara signifikan dan stabil.</p>
-
-                    {{-- Syarat C1 --}}
-                    <div class="mt-4 rounded-xl border p-3.5 {{ $kompromi['c1_terpenuhi'] ? 'border-emerald-200 bg-emerald-50/70' : 'border-amber-200 bg-amber-50/70' }}">
-                        <div class="flex items-center justify-between gap-2">
-                            <p class="text-xs font-bold text-slate-800">Syarat C<sub>1</sub> (Acceptable Advantage)</p>
-                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $kompromi['c1_terpenuhi'] ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white' }}">
-                                {{ $kompromi['c1_terpenuhi'] ? 'Terpenuhi' : 'Tidak Terpenuhi' }}
-                            </span>
-                        </div>
-                        <p class="mt-1.5 font-mono text-[11px] text-slate-600">
-                            Q(A<sup>(2)</sup>) &minus; Q(A<sup>(1)</sup>) &ge; DQ
-                        </p>
-                        <p class="mt-1 font-mono text-xs font-semibold tabular-nums text-slate-800">
-                            {{ number_format($kompromi['selisih_q2_q1'], 4) }} {{ $kompromi['c1_terpenuhi'] ? '&ge;' : '&lt;' }} {{ number_format($kompromi['DQ'], 4) }}
-                            <span class="font-sans text-[11px] font-normal text-slate-500">(DQ = 1/{{ max(1, $kompromi['jumlah_alternatif'] - 1) }})</span>
-                        </p>
-                    </div>
-
-                    {{-- Syarat C2 --}}
-                    <div class="mt-3 rounded-xl border p-3.5 {{ $kompromi['c2_terpenuhi'] ? 'border-emerald-200 bg-emerald-50/70' : 'border-amber-200 bg-amber-50/70' }}">
-                        <div class="flex items-center justify-between gap-2">
-                            <p class="text-xs font-bold text-slate-800">Syarat C<sub>2</sub> (Acceptable Stability)</p>
-                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $kompromi['c2_terpenuhi'] ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white' }}">
-                                {{ $kompromi['c2_terpenuhi'] ? 'Terpenuhi' : 'Tidak Terpenuhi' }}
-                            </span>
-                        </div>
-                        <p class="mt-1.5 text-xs text-slate-600">
-                            Alternatif #1 harus menjadi terbaik pada nilai <strong>S</strong> atau <strong>R</strong>:
-                        </p>
-                        <div class="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold">
-                            <span class="rounded-md px-2 py-0.5 {{ $kompromi['terbaik_di_S'] ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600' }}">
-                                Terbaik di S: {{ $kompromi['terbaik_di_S'] ? 'Ya' : 'Tidak' }}
-                            </span>
-                            <span class="rounded-md px-2 py-0.5 {{ $kompromi['terbaik_di_R'] ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600' }}">
-                                Terbaik di R: {{ $kompromi['terbaik_di_R'] ? 'Ya' : 'Tidak' }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Nilai Ekstrem S*, S-, R*, R- --}}
-                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                    <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Parameter Ekstrem (Langkah 4)</p>
-                    <div class="grid grid-cols-2 gap-2 font-mono text-xs tabular-nums">
-                        <div class="flex justify-between rounded-lg bg-white px-2.5 py-1.5 shadow-xs">
-                            <span class="text-slate-500">S<sup>*</sup></span>
-                            <strong class="text-slate-900">{{ number_format($batasSR['S_plus'], 4) }}</strong>
-                        </div>
-                        <div class="flex justify-between rounded-lg bg-white px-2.5 py-1.5 shadow-xs">
-                            <span class="text-slate-500">S<sup>&minus;</sup></span>
-                            <strong class="text-slate-900">{{ number_format($batasSR['S_minus'], 4) }}</strong>
-                        </div>
-                        <div class="flex justify-between rounded-lg bg-white px-2.5 py-1.5 shadow-xs">
-                            <span class="text-slate-500">R<sup>*</sup></span>
-                            <strong class="text-slate-900">{{ number_format($batasSR['R_plus'], 4) }}</strong>
-                        </div>
-                        <div class="flex justify-between rounded-lg bg-white px-2.5 py-1.5 shadow-xs">
-                            <span class="text-slate-500">R<sup>&minus;</sup></span>
-                            <strong class="text-slate-900">{{ number_format($batasSR['R_minus'], 4) }}</strong>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- RINCIAN TAHAPAN PERHITUNGAN (LANGKAH 1 - 4) --}}
-        <div class="space-y-6">
-
-            {{-- LANGKAH 1 & 2: Matriks Keputusan + Nilai f* dan f- --}}
+            {{-- TAHAP 4 & 5: HASIL PERANGKINGAN (S, R, Q) --}}
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-200 px-5 py-4">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Langkah 1 &amp; 2</span>
-                    <h3 class="text-base font-bold text-slate-900">Matriks Keputusan (X) &amp; Nilai Ideal Terbaik (f<sub>j</sub><sup>*</sup>) / Terburuk (f<sub>j</sub><sup>&minus;</sup>)</h3>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
-                            <tr>
-                                <th class="px-5 py-3.5 font-bold uppercase tracking-wider text-slate-500">Alternatif</th>
-                                @foreach ($kriterias as $k)
-                                    <th class="whitespace-nowrap px-4 py-3 text-right">
-                                        <span class="block font-mono font-bold text-slate-800">{{ $k->kode }}</span>
-                                        <span class="block text-[10px] font-semibold {{ $k->tipe === 'benefit' ? 'text-emerald-600' : 'text-rose-600' }}">
-                                            {{ ucfirst($k->tipe) }} (W: {{ number_format((float) $k->bobot, 2) }})
-                                        </span>
-                                    </th>
-                                @endforeach
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-200">
-                            @foreach ($destinasis as $destinasi)
-                                <tr class="transition hover:bg-slate-50/70">
-                                    <td class="px-5 py-3">
-                                        <span class="mr-2 inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">{{ $destinasi->kode }}</span>
-                                        <span class="font-medium text-slate-800">{{ $destinasi->nama }}</span>
-                                    </td>
-                                    @foreach ($kriterias as $k)
-                                        <td class="px-4 py-3 text-right font-mono text-xs tabular-nums text-slate-700">
-                                            {{ $formatAngka((float) ($matriksKeputusan[$destinasi->id][$k->id] ?? 0)) }}
-                                        </td>
-                                    @endforeach
-                                </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot class="border-t-2 border-slate-200 bg-slate-50 font-mono text-xs tabular-nums">
-                            <tr class="text-teal-700">
-                                <td class="px-5 py-3 font-sans font-bold">Nilai Terbaik (f<sub>j</sub><sup>*</sup>)</td>
-                                @foreach ($kriterias as $k)
-                                    <td class="px-4 py-3 text-right font-bold">
-                                        {{ $formatAngka((float) $nilaiIdeal[$k->id]['f_plus']) }}
-                                    </td>
-                                @endforeach
-                            </tr>
-                            <tr class="border-t border-slate-200 text-rose-700">
-                                <td class="px-5 py-3 font-sans font-bold">Nilai Terburuk (f<sub>j</sub><sup>&minus;</sup>)</td>
-                                @foreach ($kriterias as $k)
-                                    <td class="px-4 py-3 text-right font-bold">
-                                        {{ $formatAngka((float) $nilaiIdeal[$k->id]['f_minus']) }}
-                                    </td>
-                                @endforeach
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Tahap 4 &amp; 5 &mdash; Perangkingan Akhir</span>
+                    <h3 class="text-base font-bold text-slate-900">Hasil Pengurutan Nilai S, R, dan Indeks Q</h3>
 
-            {{-- LANGKAH 3 & 4: Matriks Normalisasi Terbobot + S_i dan R_i --}}
-            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b border-slate-200 px-5 py-4">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Langkah 3 &amp; 4</span>
-                    <h3 class="text-base font-bold text-slate-900">Matriks Normalisasi Terbobot, Utilitas (S<sub>i</sub>), &amp; Regret (R<sub>i</sub>)</h3>
-                    <p class="text-xs text-slate-500">
-                        Setiap sel dihitung dengan w<sub>j</sub> &times; (f<sub>j</sub><sup>*</sup> &minus; x<sub>ij</sub>) / (f<sub>j</sub><sup>*</sup> &minus; f<sub>j</sub><sup>&minus;</sup>), lalu S<sub>i</sub> = jumlah baris dan R<sub>i</sub> = nilai maksimum baris.
-                    </p>
+                    <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700">
+                        <span class="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800">Aturan</span>
+                        <span class="font-mono font-semibold text-slate-900">Solusi Terbaik = min(Q<sub>i</sub>)</span>
+                        <span class="text-slate-500">(Urutan peringkat disusun dari nilai S, R, dan Q terkecil ke terbesar)</span>
+                    </div>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+
+                <div class="p-3 sm:p-4">
+                    <table class="w-full table-fixed border-separate border-spacing-0 text-left text-xs sm:text-sm">
+                        <thead>
                             <tr>
-                                <th class="px-5 py-3.5 font-bold uppercase tracking-wider text-slate-500">Alternatif</th>
-                                @foreach ($kriterias as $k)
-                                    <th class="px-3.5 py-3.5 text-right font-mono font-bold text-slate-700">{{ $k->kode }}</th>
-                                @endforeach
-                                <th class="border-l border-slate-200 bg-teal-50/70 px-4 py-3.5 text-right font-bold text-teal-800">
-                                    S<sub>i</sub> (Total)
+                                <th class="w-24 rounded-tl-xl border-y border-l border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white">
+                                    Rank
                                 </th>
-                                <th class="bg-slate-100 px-4 py-3.5 text-right font-bold text-slate-800">
-                                    R<sub>i</sub> (Max)
+                                <th class="w-14 border-y border-r border-teal-600 bg-teal-700 px-2 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white">
+                                    A
+                                </th>
+                                <th class="border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-white">
+                                    Alternatif
+                                </th>
+                                <th class="w-32 border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white sm:w-36">
+                                    Nilai S (Rank)
+                                </th>
+                                <th class="w-32 border-y border-r border-teal-600 bg-teal-700 px-3 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white sm:w-36">
+                                    Nilai R (Rank)
+                                </th>
+                                <th class="w-28 rounded-tr-xl border-y border-r border-teal-600 bg-teal-800 px-3 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-teal-100 sm:w-32">
+                                    Nilai Q
                                 </th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200">
-                            @foreach ($destinasis as $destinasi)
-                                <tr class="transition hover:bg-slate-50/70">
-                                    <td class="px-5 py-3">
-                                        <span class="mr-2 inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">{{ $destinasi->kode }}</span>
-                                        <span class="font-medium text-slate-800">{{ $destinasi->nama }}</span>
+                        <tbody>
+                            @foreach ($peringkat as $row)
+                                @php
+                                    $barisTerakhir = $loop->last;
+                                    $rowBg = $row['peringkat'] === 1
+                                        ? 'bg-teal-50/70'
+                                        : 'bg-white group-even:bg-slate-50/70 group-hover:bg-teal-50/40';
+                                @endphp
+                                <tr class="group">
+                                    <td class="border-b border-l border-r border-slate-300 px-2 py-2 text-center align-middle font-bold {{ $rowBg }} {{ $barisTerakhir ? 'rounded-bl-xl' : '' }}">
+                                        @if ($row['peringkat'] === 1)
+                                            <span class="inline-flex rounded-full bg-teal-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                                                #1 Terbaik
+                                            </span>
+                                        @else
+                                            <span class="font-mono text-slate-600">#{{ $row['peringkat'] }}</span>
+                                        @endif
                                     </td>
-                                    @foreach ($kriterias as $k)
-                                        <td class="px-3.5 py-3 text-right font-mono text-xs tabular-nums text-slate-600">
-                                            {{ number_format((float) ($matriksTerbobot[$destinasi->id][$k->id] ?? 0), 4) }}
-                                        </td>
-                                    @endforeach
-                                    <td class="border-l border-slate-200 bg-teal-50/30 px-4 py-3 text-right font-mono text-xs font-bold tabular-nums text-teal-800">
-                                        {{ number_format((float) $nilaiSR[$destinasi->id]['S'], 4) }}
+                                    <td class="border-b border-r border-slate-300 px-2 py-2 text-center align-middle font-mono font-bold text-teal-800 {{ $rowBg }}">
+                                        {{ $row['destinasi']->kode }}
                                     </td>
-                                    <td class="bg-slate-50/70 px-4 py-3 text-right font-mono text-xs font-bold tabular-nums text-slate-800">
-                                        {{ number_format((float) $nilaiSR[$destinasi->id]['R'], 4) }}
+                                    <td class="border-b border-r border-slate-300 px-3 py-2 align-middle {{ $rowBg }}">
+                                        <p class="truncate font-semibold leading-tight text-slate-900" title="{{ $row['destinasi']->nama }}">
+                                            {{ $row['destinasi']->nama }}
+                                        </p>
+                                        <p class="truncate text-[10px] leading-tight text-slate-500">
+                                            {{ $row['destinasi']->kategori }}
+                                        </p>
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 px-3 py-2 text-center align-middle font-mono text-xs tabular-nums text-slate-700 {{ $rowBg }}">
+                                        {{ number_format($row['S'], 4) }}
+                                        <span class="ml-0.5 text-[10px] text-slate-400">(#{{ $row['peringkat_S'] }})</span>
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 px-3 py-2 text-center align-middle font-mono text-xs tabular-nums text-slate-700 {{ $rowBg }}">
+                                        {{ number_format($row['R'], 4) }}
+                                        <span class="ml-0.5 text-[10px] text-slate-400">(#{{ $row['peringkat_R'] }})</span>
+                                    </td>
+                                    <td class="border-b border-r border-slate-300 px-3 py-2 text-center align-middle font-mono text-xs font-extrabold tabular-nums {{ $row['peringkat'] === 1 ? 'bg-teal-100/70 text-teal-800' : $rowBg . ' text-slate-900' }} {{ $barisTerakhir ? 'rounded-br-xl' : '' }}">
+                                        {{ number_format($row['Q'], 4) }}
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Pintasan Bawah ke Halaman Hasil & Cetak --}}
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+                    <span class="text-xs text-slate-500">
+                        Ingin melihat ringkasan kesimpulan, export Excel/CSV, atau mencetak laporan A4?
+                    </span>
+                    <a href="{{ route('vikor.hasil') }}"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-[#0d1526] px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+                        <span>Lihat Hasil Perhitungan</span>
+                    </a>
                 </div>
             </div>
 

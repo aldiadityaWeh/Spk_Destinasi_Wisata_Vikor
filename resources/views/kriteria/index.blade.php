@@ -140,7 +140,9 @@
 
                                     {{-- Tombol Hapus (Solid Merah/Rose) --}}
                                     <form method="POST" action="{{ route('kriteria.destroy', $item) }}"
-                                        onsubmit="return confirm('Yakin ingin menghapus kriteria {{ addslashes($item->nama) }}? Semua nilai penilaian pada kriteria ini juga akan terhapus.');">
+                                        data-confirm-title="Hapus Data Kriteria"
+                                        data-confirm="Apakah Anda yakin?"
+                                        data-confirm-ok="Ya">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" title="Hapus Kriteria"

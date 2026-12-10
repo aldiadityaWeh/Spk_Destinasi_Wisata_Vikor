@@ -28,10 +28,10 @@
 
     {{-- Bilah Tombol Cetak (Otomatis hilang saat diprint) --}}
     <div class="mx-auto mb-4 flex max-w-4xl items-center justify-between px-4 print:hidden">
-        <a href="{{ route('vikor.index', ['v' => $v, 'kategori' => $kategori]) }}"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50">
+        <a href="{{ route('vikor.hasil', ['v' => $v, 'kategori' => $kategori]) }}"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
             <span aria-hidden="true">&larr;</span>
-            <span>Kembali ke Perhitungan</span>
+            <span>Kembali ke Hasil Perhitungan</span>
         </a>
         <button type="button" onclick="window.print()"
             class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-teal-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700">
@@ -64,14 +64,14 @@
             <div class="hidden w-16 shrink-0 sm:block"></div>
         </div>
 
-        {{-- Info Parameter Perhitungan --}}
-        <div class="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-3">
+        {{-- Info Ringkas Perhitungan --}}
+        <div class="mt-5 grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
             <div>
-                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Kategori Filter</span>
-                <strong class="mt-0.5 block text-slate-800">{{ $hasil['parameter']['kategori'] }}</strong>
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Jumlah Alternatif</span>
+                <strong class="mt-0.5 block text-slate-800">{{ count($hasil['peringkat']) }} Destinasi Wisata</strong>
             </div>
             <div>
-                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Bobot Strategi (v)</span>
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Nilai Strategi (v)</span>
                 <strong class="mt-0.5 block font-mono tabular-nums text-slate-800">{{ number_format($v, 2) }}</strong>
             </div>
             <div>
@@ -85,54 +85,52 @@
             <h2 class="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-800 sm:text-sm">
                 1. Tabel Pemeringkatan Destinasi Wisata
             </h2>
-            <div class="overflow-x-auto">
-                <table class="w-full border-collapse border border-slate-300 text-left text-xs">
-                    <thead class="bg-[#0d1526] text-white">
-                        <tr>
-                            <th class="border border-slate-300 px-3 py-2 text-center">Peringkat</th>
-                            <th class="border border-slate-300 px-3 py-2 text-center">Kode</th>
-                            <th class="border border-slate-300 px-3 py-2">Nama Destinasi</th>
-                            <th class="border border-slate-300 px-3 py-2">Kategori</th>
-                            <th class="border border-slate-300 px-3 py-2 text-right">Nilai S</th>
-                            <th class="border border-slate-300 px-3 py-2 text-right">Nilai R</th>
-                            <th class="border border-slate-300 px-3 py-2 text-right">Indeks Q</th>
+            <table class="w-full border-collapse border border-slate-300 text-left text-xs">
+                <thead>
+                    <tr class="bg-teal-700 text-white">
+                        <th class="border border-teal-600 px-3 py-2 text-center font-bold uppercase tracking-wider">Rank</th>
+                        <th class="border border-teal-600 px-3 py-2 text-center font-bold uppercase tracking-wider">A</th>
+                        <th class="border border-teal-600 px-3 py-2 font-bold uppercase tracking-wider">Nama Destinasi</th>
+                        <th class="border border-teal-600 px-3 py-2 font-bold uppercase tracking-wider">Kategori</th>
+                        <th class="border border-teal-600 px-3 py-2 text-center font-bold uppercase tracking-wider">Nilai S</th>
+                        <th class="border border-teal-600 px-3 py-2 text-center font-bold uppercase tracking-wider">Nilai R</th>
+                        <th class="border border-teal-600 bg-teal-800 px-3 py-2 text-center font-bold uppercase tracking-wider text-teal-100">Nilai Q</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($hasil['peringkat'] as $row)
+                        <tr class="{{ $row['peringkat'] === 1 ? 'bg-teal-50 font-semibold' : 'odd:bg-white even:bg-slate-50/70' }}">
+                            <td class="border border-slate-300 px-3 py-2 text-center font-mono font-bold {{ $row['peringkat'] === 1 ? 'text-teal-800' : 'text-slate-700' }}">
+                                #{{ $row['peringkat'] }}
+                            </td>
+                            <td class="border border-slate-300 px-3 py-2 text-center font-mono font-bold text-teal-800">
+                                {{ $row['destinasi']->kode }}
+                            </td>
+                            <td class="border border-slate-300 px-3 py-2 text-slate-900">
+                                {{ $row['destinasi']->nama }}
+                            </td>
+                            <td class="border border-slate-300 px-3 py-2 text-slate-700">
+                                {{ $row['destinasi']->kategori }}
+                            </td>
+                            <td class="border border-slate-300 px-3 py-2 text-center font-mono tabular-nums text-slate-700">
+                                {{ number_format($row['S'], 4) }}
+                            </td>
+                            <td class="border border-slate-300 px-3 py-2 text-center font-mono tabular-nums text-slate-700">
+                                {{ number_format($row['R'], 4) }}
+                            </td>
+                            <td class="border border-slate-300 px-3 py-2 text-center font-mono font-extrabold tabular-nums {{ $row['peringkat'] === 1 ? 'bg-teal-100/80 text-teal-900' : 'text-slate-900' }}">
+                                {{ number_format($row['Q'], 4) }}
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($hasil['peringkat'] as $row)
-                            <tr class="{{ $row['peringkat'] === 1 ? 'bg-teal-50/70 font-semibold' : '' }}">
-                                <td class="border border-slate-300 px-3 py-2 text-center font-mono font-bold">
-                                    #{{ $row['peringkat'] }}
-                                </td>
-                                <td class="border border-slate-300 px-3 py-2 text-center font-mono font-semibold">
-                                    {{ $row['destinasi']->kode }}
-                                </td>
-                                <td class="border border-slate-300 px-3 py-2 text-slate-900">
-                                    {{ $row['destinasi']->nama }}
-                                </td>
-                                <td class="border border-slate-300 px-3 py-2 text-slate-700">
-                                    {{ $row['destinasi']->kategori }}
-                                </td>
-                                <td class="border border-slate-300 px-3 py-2 text-right font-mono tabular-nums">
-                                    {{ number_format($row['S'], 4) }}
-                                </td>
-                                <td class="border border-slate-300 px-3 py-2 text-right font-mono tabular-nums">
-                                    {{ number_format($row['R'], 4) }}
-                                </td>
-                                <td class="border border-slate-300 px-3 py-2 text-right font-mono font-bold tabular-nums {{ $row['peringkat'] === 1 ? 'text-teal-800' : 'text-slate-900' }}">
-                                    {{ number_format($row['Q'], 4) }}
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
 
-        {{-- 2. Kesimpulan Solusi Kompromi --}}
+        {{-- 2. Kesimpulan Hasil Rekomendasi --}}
         <div class="break-inside-avoid mt-6">
             <h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-800 sm:text-sm">
-                2. Kesimpulan Solusi Kompromi
+                2. Kesimpulan Hasil Rekomendasi
             </h2>
             <div class="rounded-xl border border-slate-300 bg-slate-50 p-4 text-xs leading-relaxed text-slate-700">
                 <p class="mb-1.5">

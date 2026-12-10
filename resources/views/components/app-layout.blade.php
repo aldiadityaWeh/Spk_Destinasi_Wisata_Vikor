@@ -109,6 +109,84 @@
         </main>
     </div>
 
+    {{-- Modal Konfirmasi Global (Hapus & Logout) --}}
+    <div id="confirm-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div class="flex items-start gap-3.5">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 id="confirm-title" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+                    <p id="confirm-message" class="mt-1 text-sm text-slate-600">Apakah Anda yakin ingin melanjutkan?</p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-2.5">
+                <button type="button" id="confirm-cancel"
+                    class="cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                    Batal
+                </button>
+                <button type="button" id="confirm-ok"
+                    class="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-title');
+            const messageEl = document.getElementById('confirm-message');
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+            let targetForm = null;
+
+            // Tangkap semua form yang memiliki atribut data-confirm
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (!form.hasAttribute('data-confirm')) return;
+
+                e.preventDefault();
+                targetForm = form;
+
+                titleEl.textContent = form.getAttribute('data-confirm-title') || 'Konfirmasi';
+                messageEl.textContent = form.getAttribute('data-confirm') || 'Apakah Anda yakin?';
+                okBtn.textContent = form.getAttribute('data-confirm-ok') || 'Ya, Lanjutkan';
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+
+            function closeModal() {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                targetForm = null;
+            }
+
+            okBtn.addEventListener('click', function () {
+                if (targetForm) {
+                    const formToSubmit = targetForm;
+                    closeModal();
+                    formToSubmit.submit();
+                }
+            });
+
+            cancelBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) closeModal();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+            });
+        })();
+    </script>
+
     <script>
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');

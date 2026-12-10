@@ -90,7 +90,9 @@
 
                                     {{-- Tombol Hapus (Solid Merah/Rose) --}}
                                     <form method="POST" action="{{ route('destinasi.destroy', $item) }}"
-                                        onsubmit="return confirm('Yakin ingin menghapus destinasi {{ addslashes($item->nama) }}? Semua nilai penilaian terkait juga akan terhapus.');">
+                                        data-confirm-title="Hapus Data Destinasi"
+                                        data-confirm="Apakah Anda yakin?"
+                                        data-confirm-ok="Ya">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" title="Hapus Destinasi"
