@@ -4,83 +4,147 @@ namespace App\Http\Controllers;
 
 use App\Models\Destinasi;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class DestinasiController extends Controller
 {
+    private const KATEGORI_DEFAULT = [
+        'Alam',
+        'Air & Waduk',
+        'Budaya & Sejarah',
+        'Kuliner',
+        'Religi',
+        'Keluarga & Edukasi',
+    ];
+
     public function index(Request $request)
     {
-        $kategoriList = Destinasi::KATEGORI_LIST;
-        $kategori     = $request->query('kategori');
-        $search       = $request->query('search');
+        $search   = trim((string) $request->query('search', ''));
+        $kategori = trim((string) $request->query('kategori', ''));
 
+        // Urutkan berdasarkan id agar A10 tidak melompat ke atas A2
         $destinasis = Destinasi::query()
-            ->when(filled($kategori), fn ($q) => $q->where('kategori', $kategori))
-            ->when(filled($search), function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('kode', 'like', "%{$search}%")
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('kode', 'like', "%{$search}%")
                         ->orWhere('nama', 'like', "%{$search}%")
                         ->orWhere('lokasi', 'like', "%{$search}%");
                 });
             })
-            ->orderBy('kode')
+            ->when($kategori !== '', fn ($query) => $query->where('kategori', $kategori))
+            ->orderBy('id')
             ->get();
 
-        return view('destinasi.index', compact('destinasis', 'kategoriList', 'kategori', 'search'));
+        $kategoriList = $this->daftarKategori();
+
+        return view('destinasi.index', compact('destinasis', 'search', 'kategori', 'kategoriList'));
     }
 
     public function create()
     {
-        $kategoriList = Destinasi::KATEGORI_LIST;
-        return view('destinasi.create', compact('kategoriList'));
+        $kategoriList   = $this->daftarKategori();
+        $kodeBerikutnya = 'A' . (Destinasi::count() + 1);
+
+        return view('destinasi.create', compact('kategoriList', 'kodeBerikutnya'));
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'kode'       => ['required', 'string', 'max:10', 'unique:destinasis,kode'],
+        $validated = $request->validate([
             'nama'       => ['required', 'string', 'max:150'],
-            'kategori'   => ['required', 'string', Rule::in(Destinasi::KATEGORI_LIST)],
+            'kategori'   => ['required', 'string', 'max:100'],
             'lokasi'     => ['nullable', 'string', 'max:255'],
             'keterangan' => ['nullable', 'string'],
         ]);
 
-        $data['kode'] = strtoupper(trim($data['kode']));
-        Destinasi::create($data);
+        DB::transaction(function () use ($validated) {
+            // Pakai kode sementara pendek agar aman untuk batas varchar(10) & unique
+            $kodeSementara = 'T' . (((int) Destinasi::max('id')) + 1);
 
-        return redirect()->route('destinasi.index')
-            ->with('success', "Destinasi {$data['nama']} berhasil ditambahkan.");
+            Destinasi::create([
+                'kode'       => $kodeSementara,
+                'nama'       => $validated['nama'],
+                'kategori'   => $validated['kategori'],
+                'lokasi'     => $validated['lokasi'] ?? null,
+                'keterangan' => $validated['keterangan'] ?? null,
+            ]);
+
+            $this->urutkanUlangKode();
+        });
+
+        return redirect()
+            ->route('destinasi.index')
+            ->with('success', 'Destinasi baru berhasil ditambahkan dengan kode otomatis.');
     }
 
     public function edit(Destinasi $destinasi)
     {
-        $kategoriList = Destinasi::KATEGORI_LIST;
+        $kategoriList = $this->daftarKategori();
+
         return view('destinasi.edit', compact('destinasi', 'kategoriList'));
     }
 
     public function update(Request $request, Destinasi $destinasi)
     {
-        $data = $request->validate([
-            'kode'       => ['required', 'string', 'max:10', Rule::unique('destinasis', 'kode')->ignore($destinasi->id)],
+        $validated = $request->validate([
             'nama'       => ['required', 'string', 'max:150'],
-            'kategori'   => ['required', 'string', Rule::in(Destinasi::KATEGORI_LIST)],
+            'kategori'   => ['required', 'string', 'max:100'],
             'lokasi'     => ['nullable', 'string', 'max:255'],
             'keterangan' => ['nullable', 'string'],
         ]);
 
-        $data['kode'] = strtoupper(trim($data['kode']));
-        $destinasi->update($data);
+        $destinasi->update($validated);
 
-        return redirect()->route('destinasi.index')
-            ->with('success', "Destinasi {$data['nama']} berhasil diperbarui.");
+        return redirect()
+            ->route('destinasi.index')
+            ->with('success', "Destinasi {$destinasi->kode} berhasil diperbarui.");
     }
 
     public function destroy(Destinasi $destinasi)
     {
-        $nama = $destinasi->nama;
-        $destinasi->delete();
+        DB::transaction(function () use ($destinasi) {
+            $destinasi->delete();
+            $this->urutkanUlangKode();
+        });
 
-        return redirect()->route('destinasi.index')
-            ->with('success', "Destinasi {$nama} berhasil dihapus.");
+        return redirect()
+            ->route('destinasi.index')
+            ->with('success', 'Destinasi berhasil dihapus dan urutan kode telah diperbarui otomatis.');
+    }
+
+    /**
+     * Susun ulang kode seluruh destinasi secara berurutan menjadi A1, A2, ..., An.
+     */
+    private function urutkanUlangKode(): void
+    {
+        $destinasis = Destinasi::orderBy('id')->get();
+
+        // Tahap 1: ubah ke kode sementara (T1, T2, ...) agar tidak bentrok dengan UNIQUE index
+        foreach ($destinasis as $destinasi) {
+            $destinasi->update(['kode' => 'T' . $destinasi->id]);
+        }
+
+        // Tahap 2: susun ulang berurutan dari A1 sampai An
+        foreach ($destinasis->values() as $index => $destinasi) {
+            $destinasi->update(['kode' => 'A' . ($index + 1)]);
+        }
+    }
+
+    /**
+     * Gabungkan kategori yang sudah ada di database dengan daftar bawaan agar tidak ada yang hilang.
+     */
+    private function daftarKategori(): array
+    {
+        $dariDb = Destinasi::query()
+            ->whereNotNull('kategori')
+            ->where('kategori', '!=', '')
+            ->distinct()
+            ->pluck('kategori')
+            ->all();
+
+        $gabungan = array_values(array_unique(array_merge($dariDb, self::KATEGORI_DEFAULT)));
+        sort($gabungan);
+
+        return $gabungan;
     }
 }

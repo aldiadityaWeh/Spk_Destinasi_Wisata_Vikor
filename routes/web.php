@@ -24,6 +24,7 @@ Route::middleware('auth')->group(function () {
 
     // Data Master
     Route::resource('destinasi', DestinasiController::class)->except(['show']);
+    Route::post('/kriteria/normalisasi', [KriteriaController::class, 'normalisasi'])->name('kriteria.normalisasi');
     Route::resource('kriteria', KriteriaController::class)->except(['show']);
 
     // Matriks Penilaian

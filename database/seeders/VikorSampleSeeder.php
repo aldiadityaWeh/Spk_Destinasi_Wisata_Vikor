@@ -17,18 +17,18 @@ class VikorSampleSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'admin@vikor.test'],
             [
-                'name' => 'Admin SPK Purwakarta',
+                'name' => 'Admin',
                 'password' => Hash::make('password'),
             ]
         );
 
         // 2. Data Kriteria (Total Bobot = 100.00%)
         $kriteriasData = [
-            ['kode' => 'C1', 'nama' => 'Harga Tiket Masuk (Rp)', 'tipe' => 'cost', 'bobot' => 25.00],
-            ['kode' => 'C2', 'nama' => 'Jarak dari Pusat Kota (Km)', 'tipe' => 'cost', 'bobot' => 20.00],
-            ['kode' => 'C3', 'nama' => 'Kelengkapan Fasilitas (1-10)', 'tipe' => 'benefit', 'bobot' => 20.00],
-            ['kode' => 'C4', 'nama' => 'Rating Pengunjung (1-5)', 'tipe' => 'benefit', 'bobot' => 20.00],
-            ['kode' => 'C5', 'nama' => 'Aksesibilitas Jalan (1-5)', 'tipe' => 'benefit', 'bobot' => 15.00],
+            ['kode' => 'C1', 'nama' => 'Harga Tiket Masuk (Rp)', 'tipe' => 'cost', 'bobot' => 0.25],
+            ['kode' => 'C2', 'nama' => 'Jarak dari Pusat Kota (Km)', 'tipe' => 'cost', 'bobot' => 0.20],
+            ['kode' => 'C3', 'nama' => 'Kelengkapan Fasilitas (1-10)', 'tipe' => 'benefit', 'bobot' => 0.20],
+            ['kode' => 'C4', 'nama' => 'Rating Pengunjung (1-5)', 'tipe' => 'benefit', 'bobot' => 0.20],
+            ['kode' => 'C5', 'nama' => 'Aksesibilitas Jalan (1-5)', 'tipe' => 'benefit', 'bobot' => 0.15],
         ];
 
         $kriterias = [];

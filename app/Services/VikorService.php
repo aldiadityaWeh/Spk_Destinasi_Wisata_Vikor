@@ -24,13 +24,16 @@ class VikorService
             $errors[] = 'Belum ada data kriteria. Tambahkan minimal 1 kriteria terlebih dahulu.';
         }
 
-        if ($kriterias->isNotEmpty() && abs($totalBobot - 100.0) > 0.001) {
-            $selisih = round(100.0 - $totalBobot, 2);
-            $status  = $selisih > 0
-                ? "kurang {$selisih}%"
-                : 'kelebihan ' . abs($selisih) . '%';
+        // [DIUBAH] Validasi total bobot desimal tepat 1.00 (bukan 100%)
+        if ($kriterias->isNotEmpty() && abs($totalBobot - 1.0) > 0.001) {
+            $selisih       = round(1.0 - $totalBobot, 2);
+            $totalFormat   = number_format($totalBobot, 2);
+            $selisihFormat = number_format(abs($selisih), 2);
+            $status        = $selisih > 0
+                ? "kurang {$selisihFormat}"
+                : "kelebihan {$selisihFormat}";
 
-            $errors[] = "Total bobot kriteria saat ini {$totalBobot}% ({$status}). Total bobot harus tepat 100%.";
+            $errors[] = "Total bobot kriteria saat ini {$totalFormat} ({$status}). Total bobot (W) harus tepat 1.00.";
         }
 
         if ($destinasis->count() < 2) {
@@ -147,7 +150,9 @@ class VikorService
                 $x       = $matriksKeputusan[$destinasi->id][$kriteria->id];
                 $fPlus   = $nilaiIdeal[$kriteria->id]['f_plus'];
                 $selisih = $nilaiIdeal[$kriteria->id]['selisih'];
-                $bobotW  = $kriteria->bobot / 100; // Konversi persen ke desimal (sum = 1)
+
+                // [DIUBAH] Langsung pakai nilai bobot desimal (tanpa / 100)
+                $bobotW  = (float) $kriteria->bobot;
 
                 // Pengaman pembagian nol jika seluruh nilai alternatif pada kriteria ini sama
                 $normalisasi = (abs($selisih) < 1e-12) ? 0.0 : (($fPlus - $x) / $selisih);
