@@ -1,9 +1,4 @@
 <x-app-layout title="Perhitungan VIKOR">
-
-    @php
-        $sudahDiproses = request()->boolean('proses');
-    @endphp
-
     {{-- Header Halaman --}}
     <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -14,7 +9,7 @@
         </div>
 
         @if ($hasil['status'] && $sudahDiproses)
-            <a href="{{ route('vikor.index') }}"
+            <a href="{{ route('vikor.index', ['reset' => 1]) }}"
                 class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
                 Tutup Langkah
             </a>

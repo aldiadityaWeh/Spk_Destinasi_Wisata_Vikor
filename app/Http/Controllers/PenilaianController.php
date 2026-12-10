@@ -69,6 +69,8 @@ class PenilaianController extends Controller
             }
         });
 
+        session()->forget('vikor_diproses');
+
         return redirect()->route('penilaian.index')
             ->with('success', 'Matriks penilaian berhasil disimpan.');
     }

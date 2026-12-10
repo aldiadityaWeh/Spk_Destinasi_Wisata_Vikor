@@ -12,19 +12,50 @@ class VikorController extends Controller
     {
         [$v, $kategori] = $this->parseParameter($request);
 
+        // Jika klik tombol "Tutup Langkah"
+        if ($request->boolean('reset')) {
+            session()->forget('vikor_diproses');
+
+            return redirect()->route('vikor.index');
+        }
+
         $kategoriList = Destinasi::KATEGORI_LIST;
         $hasil        = $vikorService->hitung($v, $kategori);
 
-        return view('vikor.index', compact('hasil', 'v', 'kategori', 'kategoriList'));
+        if (! $hasil['status']) {
+            session()->forget('vikor_diproses');
+            $sudahDiproses = false;
+        } else {
+            if ($request->boolean('proses')) {
+                session(['vikor_diproses' => true]);
+            }
+            $sudahDiproses = (bool) session('vikor_diproses', false);
+        }
+
+        return view('vikor.index', compact('hasil', 'v', 'kategori', 'kategoriList', 'sudahDiproses'));
+    }
+
+    public function hasil(Request $request, VikorService $vikorService)
+    {
+        [$v, $kategori] = $this->parseParameter($request);
+        $hasil          = $vikorService->hitung($v, $kategori);
+        $sudahDiproses  = $hasil['status'] && (bool) session('vikor_diproses', false);
+
+        return view('vikor.hasil', compact('hasil', 'v', 'kategori', 'sudahDiproses'));
     }
 
     public function cetak(Request $request, VikorService $vikorService)
     {
+        if (! session('vikor_diproses', false)) {
+            return redirect()->route('vikor.hasil')
+                ->with('error', 'Silakan jalankan Proses VIKOR terlebih dahulu sebelum mencetak laporan.');
+        }
+
         [$v, $kategori] = $this->parseParameter($request);
-        $hasil = $vikorService->hitung($v, $kategori);
+        $hasil          = $vikorService->hitung($v, $kategori);
 
         if (! $hasil['status']) {
-            return redirect()->route('vikor.index', ['v' => $v, 'kategori' => $kategori])
+            return redirect()->route('vikor.hasil', ['v' => $v, 'kategori' => $kategori])
                 ->with('error', 'Data belum siap untuk dicetak.');
         }
 
@@ -33,11 +64,16 @@ class VikorController extends Controller
 
     public function exportCsv(Request $request, VikorService $vikorService)
     {
+        if (! session('vikor_diproses', false)) {
+            return redirect()->route('vikor.hasil')
+                ->with('error', 'Silakan jalankan Proses VIKOR terlebih dahulu sebelum mengexport data.');
+        }
+
         [$v, $kategori] = $this->parseParameter($request);
-        $hasil = $vikorService->hitung($v, $kategori);
+        $hasil          = $vikorService->hitung($v, $kategori);
 
         if (! $hasil['status']) {
-            return redirect()->route('vikor.index', ['v' => $v, 'kategori' => $kategori])
+            return redirect()->route('vikor.hasil', ['v' => $v, 'kategori' => $kategori])
                 ->with('error', 'Data belum siap untuk diexport.');
         }
 
@@ -89,14 +125,5 @@ class VikorController extends Controller
         }
 
         return [$v, $kategori];
-    }
-
-    public function hasil(Request $request, VikorService $vikorService)
-    {
-        $v        = (float) $request->input('v', 0.5);
-        $kategori = $request->input('kategori');
-        $hasil    = $vikorService->hitung($v, $kategori);
-
-        return view('vikor.hasil', compact('hasil', 'v', 'kategori'));
     }
 }

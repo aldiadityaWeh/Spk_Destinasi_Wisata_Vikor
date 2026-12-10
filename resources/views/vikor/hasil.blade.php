@@ -9,7 +9,7 @@
             </p>
         </div>
 
-        @if ($hasil['status'])
+        @if ($hasil['status'] && ($sudahDiproses ?? false))
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('vikor.exportCsv', ['v' => $v, 'kategori' => $kategori]) }}"
                     class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-700">
@@ -29,7 +29,7 @@
         @endif
     </div>
 
-    {{-- Jika Data Belum Siap --}}
+    {{-- 1. Jika Data Belum Siap --}}
     @if (! $hasil['status'])
         @php
             $daftarError = $hasil['errors'] ?? ['Data belum memenuhi syarat untuk perhitungan VIKOR.'];
@@ -56,6 +56,28 @@
                 </a>
             </div>
         </div>
+
+    {{-- 2. Jika Data Siap, tetapi Tombol "Proses VIKOR" Belum Ditekan --}}
+    @elseif (! ($sudahDiproses ?? false))
+        <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <h2 class="mt-4 text-base font-bold text-slate-900">Perhitungan VIKOR Belum Diproses</h2>
+            <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
+                Hasil pemeringkatan dan kesimpulan belum tersedia. Silakan buka halaman Perhitungan VIKOR.
+            </p>
+            <div class="mt-5">
+                <a href="{{ route('vikor.index') }}"
+                    class="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 sm:text-sm">
+                    <span>Ke Perhitungan VIKOR</span>
+                </a>
+            </div>
+        </div>
+
+    {{-- 3. Jika Sudah Diproses: Tampilkan Matriks Hasil & Kesimpulan --}}
     @else
         @php
             $peringkat = $hasil['peringkat'];

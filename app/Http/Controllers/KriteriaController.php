@@ -69,6 +69,8 @@ class KriteriaController extends Controller
             $this->urutkanUlangKode();
         });
 
+        session()->forget('vikor_diproses');
+
         return redirect()
             ->route('kriteria.index')
             ->with('success', 'Kriteria baru berhasil ditambahkan dengan kode otomatis.');
@@ -94,6 +96,7 @@ class KriteriaController extends Controller
         ]);
 
         $kriteria->update($validated);
+        session()->forget('vikor_diproses');
 
         return redirect()
             ->route('kriteria.index')
@@ -107,6 +110,8 @@ class KriteriaController extends Controller
             $this->urutkanUlangKode();
         });
 
+        session()->forget('vikor_diproses');
+        
         return redirect()
             ->route('kriteria.index')
             ->with('success', 'Kriteria berhasil dihapus dan urutan kode telah diperbarui otomatis.');

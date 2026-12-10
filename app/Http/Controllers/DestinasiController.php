@@ -72,6 +72,8 @@ class DestinasiController extends Controller
             $this->urutkanUlangKode();
         });
 
+        session()->forget('vikor_diproses');
+
         return redirect()
             ->route('destinasi.index')
             ->with('success', 'Destinasi baru berhasil ditambahkan dengan kode otomatis.');
@@ -94,7 +96,8 @@ class DestinasiController extends Controller
         ]);
 
         $destinasi->update($validated);
-
+        session()->forget('vikor_diproses');
+        
         return redirect()
             ->route('destinasi.index')
             ->with('success', "Destinasi {$destinasi->kode} berhasil diperbarui.");
@@ -106,6 +109,8 @@ class DestinasiController extends Controller
             $destinasi->delete();
             $this->urutkanUlangKode();
         });
+
+        session()->forget('vikor_diproses');
 
         return redirect()
             ->route('destinasi.index')

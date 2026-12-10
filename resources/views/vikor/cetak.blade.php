@@ -29,16 +29,15 @@
     {{-- Bilah Tombol Cetak (Otomatis hilang saat diprint) --}}
     <div class="mx-auto mb-4 flex max-w-4xl items-center justify-between px-4 print:hidden">
         <a href="{{ route('vikor.hasil', ['v' => $v, 'kategori' => $kategori]) }}"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
-            <span aria-hidden="true">&larr;</span>
-            <span>Kembali ke Hasil Perhitungan</span>
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"> 
+            <span>Kembali</span>
         </a>
         <button type="button" onclick="window.print()"
             class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-teal-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
             </svg>
-            <span>Cetak / Simpan sebagai PDF</span>
+            <span>Cetak</span>
         </button>
     </div>
 
