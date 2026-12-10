@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Destinasi;
+use App\Services\VikorService;
+use Illuminate\Http\Request;
+
+class VikorController extends Controller
+{
+    public function index(Request $request, VikorService $vikorService)
+    {
+        [$v, $kategori] = $this->parseParameter($request);
+
+        $kategoriList = Destinasi::KATEGORI_LIST;
+        $hasil        = $vikorService->hitung($v, $kategori);
+
+        return view('vikor.index', compact('hasil', 'v', 'kategori', 'kategoriList'));
+    }
+
+    public function cetak(Request $request, VikorService $vikorService)
+    {
+        [$v, $kategori] = $this->parseParameter($request);
+        $hasil = $vikorService->hitung($v, $kategori);
+
+        if (! $hasil['status']) {
+            return redirect()->route('vikor.index', ['v' => $v, 'kategori' => $kategori])
+                ->with('error', 'Data belum siap untuk dicetak.');
+        }
+
+        return view('vikor.cetak', compact('hasil', 'v', 'kategori'));
+    }
+
+    public function exportCsv(Request $request, VikorService $vikorService)
+    {
+        [$v, $kategori] = $this->parseParameter($request);
+        $hasil = $vikorService->hitung($v, $kategori);
+
+        if (! $hasil['status']) {
+            return redirect()->route('vikor.index', ['v' => $v, 'kategori' => $kategori])
+                ->with('error', 'Data belum siap untuk diexport.');
+        }
+
+        $labelKategori = $kategori ? str_replace(' ', '_', strtolower($kategori)) : 'semua_kategori';
+        $filename      = "hasil_spk_vikor_{$labelKategori}_" . now()->format('Ymd_His') . '.csv';
+
+        return response()->streamDownload(function () use ($hasil) {
+            $handle = fopen('php://output', 'w');
+            // BOM UTF-8 agar file terbuka rapi di Microsoft Excel
+            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+            fputcsv($handle, ['HASIL PERHITUNGAN SPK VIKOR - DESTINASI WISATA PURWAKARTA']);
+            fputcsv($handle, ['Kategori', $hasil['parameter']['kategori']]);
+            fputcsv($handle, ['Bobot Strategi (v)', $hasil['parameter']['v']]);
+            fputcsv($handle, []);
+
+            fputcsv($handle, ['Peringkat', 'Kode', 'Nama Destinasi', 'Kategori', 'Lokasi', 'Nilai S', 'Nilai R', 'Indeks VIKOR (Q)']);
+            foreach ($hasil['peringkat'] as $row) {
+                fputcsv($handle, [
+                    $row['peringkat'],
+                    $row['destinasi']->kode,
+                    $row['destinasi']->nama,
+                    $row['destinasi']->kategori,
+                    $row['destinasi']->lokasi ?? '-',
+                    number_format($row['S'], 4, '.', ''),
+                    number_format($row['R'], 4, '.', ''),
+                    number_format($row['Q'], 4, '.', ''),
+                ]);
+            }
+
+            fputcsv($handle, []);
+            fputcsv($handle, ['Status Solusi', $hasil['kompromi']['status_solusi']]);
+            fputcsv($handle, ['Kesimpulan', $hasil['kompromi']['kesimpulan']]);
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function parseParameter(Request $request): array
+    {
+        $rawV = str_replace(',', '.', (string) $request->query('v', '0.5'));
+        $v    = is_numeric($rawV) ? max(0.0, min(1.0, (float) $rawV)) : 0.5;
+
+        $kategori = $request->query('kategori');
+        if (! in_array($kategori, Destinasi::KATEGORI_LIST, true)) {
+            $kategori = null;
+        }
+
+        return [$v, $kategori];
+    }
+}
