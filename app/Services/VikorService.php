@@ -136,11 +136,11 @@ class VikorService
                 $x       = $matriksKeputusan[$destinasi->id][$kriteria->id] ?? 0.0;
                 $xPlus   = $nilaiIdeal[$kriteria->id]['x_plus'];
                 $xMinus  = $nilaiIdeal[$kriteria->id]['x_minus'];
-                $pembagi = $xPlus - $xMinus;
+                $pembagi = abs($xPlus - $xMinus);
 
-                $matriksNormalisasi[$destinasi->id][$kriteria->id] = abs($pembagi) < 1e-12
+                $matriksNormalisasi[$destinasi->id][$kriteria->id] = $pembagi < 1e-12
                     ? 0.0
-                    : ($xPlus - $x) / $pembagi;
+                    : abs($xPlus - $x) / $pembagi;
             }
         }
 
@@ -273,62 +273,21 @@ class VikorService
         }
 
         // =====================================================================
-        // TAHAP 5: Solusi Alternatif Terbaik (Q Minimum) & Uji Kompromi C1, C2
+        // TAHAP 5: Solusi Alternatif Terbaik Berdasarkan Nilai Q Minimum
         // =====================================================================
-        $jumlahAlt = count($peringkat);
-        $terbaik   = $peringkat[0];
-        $kedua     = $peringkat[1] ?? null;
-
-        $dq          = $jumlahAlt > 1 ? (1.0 / ($jumlahAlt - 1)) : 0.0;
-        $selisihQ    = $kedua ? ($kedua['Q'] - $terbaik['Q']) : 0.0;
-        $c1Terpenuhi = $jumlahAlt > 1 && ($selisihQ + 1e-9 >= $dq);
-
-        $terbaikDiS  = abs($terbaik['S'] - $sMin) < 1e-9;
-        $terbaikDiR  = abs($terbaik['R'] - $rMin) < 1e-9;
-        $c2Terpenuhi = $terbaikDiS || $terbaikDiR;
-
+        $jumlahAlt      = count($peringkat);
+        $terbaik        = $peringkat[0];
         $solusiKompromi = [$terbaik['destinasi']];
-        if ($c1Terpenuhi && $c2Terpenuhi) {
-            $statusSolusi = 'Solusi Terbaik (Q Minimum)';
-            $kesimpulan   = sprintf(
-                '%s (%s) terpilih sebagai destinasi wisata terbaik (Peringkat #1) karena memiliki nilai indeks VIKOR (Q) minimum sebesar %.4f (S = %.4f, R = %.4f).',
-                $terbaik['destinasi']->nama,
-                $terbaik['destinasi']->kode,
-                $terbaik['Q'],
-                $terbaik['S'],
-                $terbaik['R']
-            );
-        } elseif (! $c1Terpenuhi) {
-            $statusSolusi = 'Himpunan Solusi Kompromi';
-            for ($i = 1; $i < $jumlahAlt; $i++) {
-                if (($peringkat[$i]['Q'] - $terbaik['Q']) < $dq) {
-                    $solusiKompromi[] = $peringkat[$i]['destinasi'];
-                }
-            }
-            $daftarNama = collect($solusiKompromi)->pluck('nama')->implode(', ');
-            $kesimpulan = sprintf(
-                '%s (%s) memiliki nilai Q minimum (%.4f), namun syarat C1 tidak terpenuhi (selisih %.4f < DQ %.4f). Maka himpunan solusi kompromi mencakup: %s.',
-                $terbaik['destinasi']->nama,
-                $terbaik['destinasi']->kode,
-                $terbaik['Q'],
-                $selisihQ,
-                $dq,
-                $daftarNama
-            );
-        } else {
-            $statusSolusi = 'Himpunan Solusi Kompromi (A1 & A2)';
-            if ($kedua) {
-                $solusiKompromi[] = $kedua['destinasi'];
-            }
-            $kesimpulan = sprintf(
-                '%s (%s) unggul di nilai Q (%.4f), namun syarat stabilitas C2 tidak terpenuhi sehingga alternatif #1 (%s) dan #2 (%s) sama-sama direkomendasikan sebagai solusi kompromi.',
-                $terbaik['destinasi']->nama,
-                $terbaik['destinasi']->kode,
-                $terbaik['Q'],
-                $terbaik['destinasi']->nama,
-                $kedua ? $kedua['destinasi']->nama : '-'
-            );
-        }
+        $statusSolusi   = 'Alternatif Terbaik (Nilai Q Minimum)';
+        $kesimpulan     = sprintf(
+            'Berdasarkan hasil analisis Sistem Pendukung Keputusan (SPK) menggunakan metode VIKOR terhadap %d alternatif destinasi wisata, alternatif yang paling tepat dan direkomendasikan sebagai tujuan berwisata di Kabupaten Purwakarta adalah Alternatif %s (%s) dengan nilai akhir indeks VIKOR (Q) minimum sebesar %.4f (nilai utilitas S = %.4f dan nilai regret R = %.4f).',
+            $jumlahAlt,
+            $terbaik['destinasi']->kode,
+            $terbaik['destinasi']->nama,
+            $terbaik['Q'],
+            $terbaik['S'],
+            $terbaik['R']
+        );
 
         return [
             'status'              => true,
@@ -348,12 +307,6 @@ class VikorService
             'peringkat'           => $peringkat,
             'kompromi'            => [
                 'jumlah_alternatif' => $jumlahAlt,
-                'DQ'                => $dq,
-                'selisih_q2_q1'     => $selisihQ,
-                'c1_terpenuhi'      => $c1Terpenuhi,
-                'c2_terpenuhi'      => $c2Terpenuhi,
-                'terbaik_di_S'      => $terbaikDiS,
-                'terbaik_di_R'      => $terbaikDiR,
                 'status_solusi'     => $statusSolusi,
                 'solusi_kompromi'   => $solusiKompromi,
                 'kesimpulan'        => $kesimpulan,

@@ -29,7 +29,7 @@
     {{-- Bilah Tombol Cetak (Otomatis hilang saat diprint) --}}
     <div class="mx-auto mb-4 flex max-w-4xl items-center justify-between px-4 print:hidden">
         <a href="{{ route('vikor.hasil', ['v' => $v, 'kategori' => $kategori]) }}"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"> 
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
             <span>Kembali</span>
         </a>
         <button type="button" onclick="window.print()"
@@ -75,7 +75,7 @@
             </div>
             <div>
                 <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Tanggal Cetak</span>
-                <strong class="mt-0.5 block text-slate-800">{{ now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB</strong>
+                <strong class="mt-0.5 block text-slate-800">{{ now()->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d F Y, H:i') }} WIB</strong>
             </div>
         </div>
 

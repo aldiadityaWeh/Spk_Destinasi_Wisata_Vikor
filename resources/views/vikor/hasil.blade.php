@@ -67,7 +67,7 @@
             </div>
             <h2 class="mt-4 text-base font-bold text-slate-900">Perhitungan VIKOR Belum Diproses</h2>
             <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
-                Hasil pemeringkatan dan kesimpulan belum tersedia. Silakan buka halaman Perhitungan VIKOR.
+                Hasil kesimpulan belum tersedia. Silakan buka halaman Perhitungan VIKOR.
             </p>
             <div class="mt-5">
                 <a href="{{ route('vikor.index') }}"
