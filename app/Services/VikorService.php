@@ -23,11 +23,14 @@ class VikorService
     /**
      * Cek kesiapan data sebelum menjalankan perhitungan VIKOR.
      */
-    public function cekKesiapan(?string $kategori = null): array
-    {
-        $destinasis = $this->ambilDestinasi($kategori);
-        $kriterias  = Kriteria::orderBy('id')->get();
-        $errors     = [];
+    public function cekKesiapan(
+        ?string $kategori = null,
+        ?Collection $destinasis = null,
+        ?Collection $kriterias = null
+    ): array {
+        $destinasis ??= $this->ambilDestinasi($kategori);
+        $kriterias  ??= Kriteria::orderBy('id')->get();
+        $errors       = [];
 
         if ($destinasis->count() < 2) {
             $errors[] = filled($kategori)
@@ -52,6 +55,9 @@ class VikorService
                 ->whereIn('destinasi_id', $destinasis->pluck('id'))
                 ->whereIn('kriteria_id', $kriterias->pluck('id'))
                 ->whereNotNull('nilai')
+                ->select('destinasi_id', 'kriteria_id')
+                ->distinct()
+                ->get()
                 ->count();
 
             if ($selTerisi < $totalSel) {
@@ -70,12 +76,14 @@ class VikorService
     }
 
     /**
-     * Jalankan seluruh tahapan algoritma VIKOR (Langkah 1 - 5 + Uji Kompromi C1 & C2).
+     * Jalankan seluruh tahapan algoritma VIKOR (Tahap 1 - 5).
      */
     public function hitung(float $v = 0.5, ?string $kategori = null): array
     {
-        $v        = max(0.0, min(1.0, $v));
-        $kesiapan = $this->cekKesiapan($kategori);
+        $v          = max(0.0, min(1.0, $v));
+        $destinasis = $this->ambilDestinasi($kategori);
+        $kriterias  = Kriteria::orderBy('id')->get();
+        $kesiapan   = $this->cekKesiapan($kategori, $destinasis, $kriterias);
 
         if (! $kesiapan['siap']) {
             return [
@@ -87,9 +95,6 @@ class VikorService
                 ],
             ];
         }
-
-        $destinasis = $this->ambilDestinasi($kategori);
-        $kriterias  = Kriteria::orderBy('id')->get();
 
         // Ambil matriks keputusan X (x_ij)
         $penilaians = Penilaian::query()
@@ -103,8 +108,7 @@ class VikorService
         }
 
         // =====================================================================
-        // TAHAP 1: Tentukan nilai terbaik (x_j+) & terburuk (x_j-), lalu
-        //          Normalisasi matriks keputusan: r_ij = (x_j+ - x_ij) / (x_j+ - x_j-)
+        // TAHAP 1: Menentukan Nilai Terbaik (x_j+) dan Nilai Terburuk (x_j-)
         // =====================================================================
         $nilaiIdeal = [];
         foreach ($kriterias as $kriteria) {
@@ -113,7 +117,9 @@ class VikorService
                 $nilaiKolom[] = $matriksKeputusan[$destinasi->id][$kriteria->id] ?? 0.0;
             }
 
-            if ($kriteria->tipe === 'benefit') {
+            $isBenefit = strtolower(trim((string) $kriteria->tipe)) === 'benefit';
+
+            if ($isBenefit) {
                 $xPlus  = max($nilaiKolom); // terbaik
                 $xMinus = min($nilaiKolom); // terburuk
             } else {
@@ -124,12 +130,13 @@ class VikorService
             $nilaiIdeal[$kriteria->id] = [
                 'x_plus'  => $xPlus,
                 'x_minus' => $xMinus,
-                // Alias untuk kompatibilitas view lama
-                'f_plus'  => $xPlus,
-                'f_minus' => $xMinus,
             ];
         }
 
+        // =====================================================================
+        // TAHAP 2: Normalisasi Matriks (R)
+        //          r_ij = |x_j+ - x_ij| / |x_j+ - x_j-|
+        // =====================================================================
         $matriksNormalisasi = [];
         foreach ($destinasis as $destinasi) {
             foreach ($kriterias as $kriteria) {
@@ -145,8 +152,7 @@ class VikorService
         }
 
         // =====================================================================
-        // TAHAP 2: Perbaikan/normalisasi bobot (Sigma w = 1), kalikan w_j * r_ij,
-        //          lalu hitung Nilai Utilitas (S_i) dan Nilai Regret (R_i)
+        // TAHAP 3: Matriks Normalisasi Terbobot (W . R) serta Nilai S dan R
         // =====================================================================
         $totalBobotRaw    = (float) $kriterias->sum('bobot');
         $bobotNormalisasi = [];
@@ -164,8 +170,8 @@ class VikorService
             $maksR   = 0.0;
 
             foreach ($kriterias as $kriteria) {
-                $r = $matriksNormalisasi[$destinasi->id][$kriteria->id];
-                $w = $bobotNormalisasi[$kriteria->id];
+                $r        = $matriksNormalisasi[$destinasi->id][$kriteria->id];
+                $w        = $bobotNormalisasi[$kriteria->id];
                 $terbobot = $w * $r;
 
                 $matriksTerbobot[$destinasi->id][$kriteria->id] = $terbobot;
@@ -182,29 +188,23 @@ class VikorService
             ];
         }
 
-        // Cari nilai minimum & maksimum dari S dan R
         $semuaS = array_column($nilaiSR, 'S');
         $semuaR = array_column($nilaiSR, 'R');
 
-        $sMin = min($semuaS); // S- pada notasi materi (nilai terbaik/minimum)
-        $sMax = max($semuaS); // S+ pada notasi materi (nilai maksimum)
-        $rMin = min($semuaR); // R- pada notasi materi (nilai terbaik/minimum)
-        $rMax = max($semuaR); // R+ pada notasi materi (nilai maksimum)
+        $sMin = min($semuaS);
+        $sMax = max($semuaS);
+        $rMin = min($semuaR);
+        $rMax = max($semuaR);
 
         $batasSR = [
-            'S_min'   => $sMin,
-            'S_max'   => $sMax,
-            'R_min'   => $rMin,
-            'R_max'   => $rMax,
-            // Alias kompatibilitas (S* = min, S- = max pada literatur Opricovic)
-            'S_plus'  => $sMin,
-            'S_minus' => $sMax,
-            'R_plus'  => $rMin,
-            'R_minus' => $rMax,
+            'S_min' => $sMin,
+            'S_max' => $sMax,
+            'R_min' => $rMin,
+            'R_max' => $rMax,
         ];
 
         // =====================================================================
-        // TAHAP 3: Menentukan Nilai Indeks VIKOR (Q_i)
+        // TAHAP 4: Menentukan Nilai Indeks VIKOR (Q_i)
         //          Q_i = [(S_i - S_min)/(S_max - S_min)] * v
         //              + [(R_i - R_min)/(R_max - R_min)] * (1 - v)
         // =====================================================================
@@ -231,21 +231,8 @@ class VikorService
         }
 
         // =====================================================================
-        // TAHAP 4: Pengurutan peringkat berdasarkan S, R, dan Q (nilai terkecil = #1)
+        // TAHAP 5: Perangkingan & Solusi Terbaik Berdasarkan min(Q_i)
         // =====================================================================
-        $urutS = collect($hasilSementara)->sortBy('S')->values();
-        $rankSMap = [];
-        foreach ($urutS as $idx => $item) {
-            $rankSMap[$item['destinasi']->id] = $idx + 1;
-        }
-
-        $urutR = collect($hasilSementara)->sortBy('R')->values();
-        $rankRMap = [];
-        foreach ($urutR as $idx => $item) {
-            $rankRMap[$item['destinasi']->id] = $idx + 1;
-        }
-
-        // Urutkan utama berdasarkan Q terkecil (tie-breaker: S terkecil, lalu R terkecil)
         usort($hasilSementara, function ($a, $b) {
             if (abs($a['Q'] - $b['Q']) > 1e-12) {
                 return $a['Q'] <=> $b['Q'];
@@ -258,29 +245,22 @@ class VikorService
 
         $peringkat = [];
         foreach ($hasilSementara as $index => $row) {
-            $dId = $row['destinasi']->id;
             $peringkat[] = [
-                'peringkat'   => $index + 1,
-                'peringkat_S' => $rankSMap[$dId],
-                'peringkat_R' => $rankRMap[$dId],
-                'destinasi'   => $row['destinasi'],
-                'S'           => $row['S'],
-                'R'           => $row['R'],
-                'komponen_S'  => $row['komponen_S'],
-                'komponen_R'  => $row['komponen_R'],
-                'Q'           => $row['Q'],
+                'peringkat'  => $index + 1,
+                'destinasi'  => $row['destinasi'],
+                'S'          => $row['S'],
+                'R'          => $row['R'],
+                'komponen_S' => $row['komponen_S'],
+                'komponen_R' => $row['komponen_R'],
+                'Q'          => $row['Q'],
             ];
         }
 
-        // =====================================================================
-        // TAHAP 5: Solusi Alternatif Terbaik Berdasarkan Nilai Q Minimum
-        // =====================================================================
-        $jumlahAlt      = count($peringkat);
-        $terbaik        = $peringkat[0];
-        $solusiKompromi = [$terbaik['destinasi']];
-        $statusSolusi   = 'Alternatif Terbaik (Nilai Q Minimum)';
-        $kesimpulan     = sprintf(
-            'Berdasarkan hasil analisis Sistem Pendukung Keputusan (SPK) menggunakan metode VIKOR terhadap %d alternatif destinasi wisata, alternatif yang paling tepat dan direkomendasikan sebagai tujuan berwisata di Kabupaten Purwakarta adalah Alternatif %s (%s) dengan nilai akhir indeks VIKOR (Q) minimum sebesar %.4f (nilai utilitas S = %.4f dan nilai regret R = %.4f).',
+        $jumlahAlt    = count($peringkat);
+        $terbaik      = $peringkat[0];
+        $statusSolusi = 'Alternatif Terbaik (Nilai Q Minimum)';
+        $kesimpulan   = sprintf(
+            'Berdasarkan hasil analisis Sistem Pendukung Keputusan (SPK) menggunakan metode VIKOR terhadap %d alternatif destinasi wisata, alternatif yang paling tepat dan direkomendasikan sebagai tujuan berwisata di Kabupaten Purwakarta adalah Alternatif %s (%s) dengan nilai akhir indeks VIKOR (Q) minimum sebesar %.3f (nilai utilitas S = %.3f dan nilai regret R = %.3f).',
             $jumlahAlt,
             $terbaik['destinasi']->kode,
             $terbaik['destinasi']->nama,
@@ -306,10 +286,8 @@ class VikorService
             'batas_sr'            => $batasSR,
             'peringkat'           => $peringkat,
             'kompromi'            => [
-                'jumlah_alternatif' => $jumlahAlt,
-                'status_solusi'     => $statusSolusi,
-                'solusi_kompromi'   => $solusiKompromi,
-                'kesimpulan'        => $kesimpulan,
+                'status_solusi' => $statusSolusi,
+                'kesimpulan'    => $kesimpulan,
             ],
         ];
     }

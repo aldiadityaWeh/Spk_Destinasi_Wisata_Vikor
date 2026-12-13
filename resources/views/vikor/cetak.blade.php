@@ -100,7 +100,7 @@
                     @foreach ($hasil['peringkat'] as $row)
                         <tr class="{{ $row['peringkat'] === 1 ? 'bg-teal-50 font-semibold' : 'odd:bg-white even:bg-slate-50/70' }}">
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono font-bold {{ $row['peringkat'] === 1 ? 'text-teal-800' : 'text-slate-700' }}">
-                                #{{ $row['peringkat'] }}
+                                {{ $row['peringkat'] }}
                             </td>
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono font-bold text-teal-800">
                                 {{ $row['destinasi']->kode }}
@@ -112,13 +112,13 @@
                                 {{ $row['destinasi']->kategori }}
                             </td>
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono tabular-nums text-slate-700">
-                                {{ number_format($row['S'], 4) }}
+                                {{ number_format((float) $row['S'], 3) }}
                             </td>
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono tabular-nums text-slate-700">
-                                {{ number_format($row['R'], 4) }}
+                                {{ number_format((float) $row['R'], 3) }}
                             </td>
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono font-extrabold tabular-nums {{ $row['peringkat'] === 1 ? 'bg-teal-100/80 text-teal-900' : 'text-slate-900' }}">
-                                {{ number_format($row['Q'], 4) }}
+                                {{ number_format((float) $row['Q'], 3) }}
                             </td>
                         </tr>
                     @endforeach

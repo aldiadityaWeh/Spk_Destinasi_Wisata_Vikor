@@ -132,10 +132,10 @@
                                 <td class="border-b border-l border-r border-slate-300 px-2 py-2.5 text-center align-middle font-bold {{ $rowBg }} {{ $barisTerakhir ? 'rounded-bl-xl' : '' }}">
                                     @if ($row['peringkat'] === 1)
                                         <span class="inline-flex rounded-full bg-teal-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                                            #1 Terbaik
+                                            1 Terbaik
                                         </span>
                                     @else
-                                        <span class="font-mono text-slate-600">#{{ $row['peringkat'] }}</span>
+                                        <span class="font-mono text-slate-600">{{ $row['peringkat'] }}</span>
                                     @endif
                                 </td>
                                 <td class="border-b border-r border-slate-300 px-2 py-2.5 text-center align-middle font-mono font-bold text-teal-800 {{ $rowBg }}">
@@ -153,13 +153,13 @@
                                     <span class="block truncate">{{ $row['destinasi']->kategori }}</span>
                                 </td>
                                 <td class="border-b border-r border-slate-300 px-2 py-2.5 text-center align-middle font-mono text-xs tabular-nums text-slate-700 {{ $rowBg }}">
-                                    {{ number_format($row['S'], 4) }}
+                                    {{ number_format((float) $row['S'], 3) }}
                                 </td>
                                 <td class="border-b border-r border-slate-300 px-2 py-2.5 text-center align-middle font-mono text-xs tabular-nums text-slate-700 {{ $rowBg }}">
-                                    {{ number_format($row['R'], 4) }}
+                                    {{ number_format((float) $row['R'], 3) }}
                                 </td>
                                 <td class="border-b border-r border-slate-300 px-2 py-2.5 text-center align-middle font-mono text-xs font-extrabold tabular-nums {{ $row['peringkat'] === 1 ? 'bg-teal-100/70 text-teal-800' : $rowBg . ' text-slate-900' }} {{ $barisTerakhir ? 'rounded-br-xl' : '' }}">
-                                    {{ number_format($row['Q'], 4) }}
+                                    {{ number_format((float) $row['Q'], 3) }}
                                 </td>
                             </tr>
                         @endforeach
@@ -179,9 +179,9 @@
                         alternatif yang paling tepat dan direkomendasikan sebagai tujuan berwisata di Kabupaten Purwakarta adalah
                         <strong class="text-teal-800">Alternatif {{ $terbaik['destinasi']->kode }} ({{ $terbaik['destinasi']->nama }})</strong>
                         dengan nilai akhir indeks VIKOR (<span class="font-mono font-semibold">Q</span>) minimum sebesar
-                        <strong class="font-mono text-teal-800">{{ number_format($terbaik['Q'], 4) }}</strong>
-                        (nilai utilitas <span class="font-mono">S = {{ number_format($terbaik['S'], 4) }}</span> dan
-                        nilai regret <span class="font-mono">R = {{ number_format($terbaik['R'], 4) }}</span>).
+                        <strong class="font-mono text-teal-800">{{ number_format((float) $terbaik['Q'], 3) }}</strong>
+                        (nilai utilitas <span class="font-mono">S = {{ number_format((float) $terbaik['S'], 3) }}</span> dan
+                        nilai regret <span class="font-mono">R = {{ number_format((float) $terbaik['R'], 3) }}</span>).
                     </p>
                 </div>
             @endif

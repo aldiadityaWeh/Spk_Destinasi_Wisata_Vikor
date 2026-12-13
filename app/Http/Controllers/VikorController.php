@@ -28,6 +28,11 @@ class VikorController extends Controller
         } else {
             if ($request->boolean('proses')) {
                 session(['vikor_diproses' => true]);
+
+                return redirect()->route('vikor.index', array_filter([
+                    'v'        => $request->query('v'),
+                    'kategori' => $kategori,
+                ]));
             }
             $sudahDiproses = (bool) session('vikor_diproses', false);
         }
@@ -98,9 +103,9 @@ class VikorController extends Controller
                     $row['destinasi']->nama,
                     $row['destinasi']->kategori,
                     $row['destinasi']->lokasi ?? '-',
-                    number_format($row['S'], 4, '.', ''),
-                    number_format($row['R'], 4, '.', ''),
-                    number_format($row['Q'], 4, '.', ''),
+                    number_format($row['S'], 3, '.', ''),
+                    number_format($row['R'], 3, '.', ''),
+                    number_format($row['Q'], 3, '.', ''),
                 ]);
             }
 
