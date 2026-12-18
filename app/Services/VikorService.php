@@ -260,13 +260,13 @@ class VikorService
         $terbaik      = $peringkat[0];
         $statusSolusi = 'Alternatif Terbaik (Nilai Q Minimum)';
         $kesimpulan   = sprintf(
-            'Berdasarkan hasil analisis Sistem Pendukung Keputusan (SPK) menggunakan metode VIKOR terhadap %d alternatif destinasi wisata, alternatif yang paling tepat dan direkomendasikan sebagai tujuan berwisata di Kabupaten Purwakarta adalah Alternatif %s (%s) dengan nilai akhir indeks VIKOR (Q) minimum sebesar %.3f (nilai utilitas S = %.3f dan nilai regret R = %.3f).',
+            'Berdasarkan hasil analisis Sistem Pendukung Keputusan (SPK) menggunakan metode VIKOR terhadap %d alternatif destinasi wisata, alternatif yang paling tepat dan direkomendasikan sebagai tujuan berwisata di Kabupaten Purwakarta adalah Alternatif %s (%s) dengan nilai akhir indeks VIKOR (Q) minimum sebesar %.4f (nilai utilitas S = %.4f dan nilai regret R = %.4f).',
             $jumlahAlt,
             $terbaik['destinasi']->kode,
             $terbaik['destinasi']->nama,
-            $terbaik['Q'],
-            $terbaik['S'],
-            $terbaik['R']
+            abs($terbaik['Q']) < 1e-12 ? 0.0 : $terbaik['Q'],
+            abs($terbaik['S']) < 1e-12 ? 0.0 : $terbaik['S'],
+            abs($terbaik['R']) < 1e-12 ? 0.0 : $terbaik['R']
         );
 
         return [

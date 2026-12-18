@@ -86,7 +86,9 @@ class VikorController extends Controller
         $filename      = "hasil_spk_vikor_{$labelKategori}_" . now()->format('Ymd_His') . '.csv';
 
         return response()->streamDownload(function () use ($hasil) {
-            $handle = fopen('php://output', 'w');
+            $handle  = fopen('php://output', 'w');
+            $format4 = fn (float $angka): string => number_format(abs($angka) < 1e-12 ? 0.0 : $angka, 4, '.', '');
+
             // BOM UTF-8 agar file terbuka rapi di Microsoft Excel
             fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
@@ -103,9 +105,9 @@ class VikorController extends Controller
                     $row['destinasi']->nama,
                     $row['destinasi']->kategori,
                     $row['destinasi']->lokasi ?? '-',
-                    number_format($row['S'], 3, '.', ''),
-                    number_format($row['R'], 3, '.', ''),
-                    number_format($row['Q'], 3, '.', ''),
+                    $format4((float) $row['S']),
+                    $format4((float) $row['R']),
+                    $format4((float) $row['Q']),
                 ]);
             }
 

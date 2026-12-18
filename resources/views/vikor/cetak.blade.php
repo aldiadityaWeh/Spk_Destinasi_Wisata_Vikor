@@ -26,6 +26,10 @@
 </head>
 <body class="bg-slate-100 py-6 text-slate-800 antialiased print:bg-white print:py-0">
 
+    @php
+        $format4 = fn (float $angka): string => number_format(abs($angka) < 1e-12 ? 0.0 : $angka, 4, '.', '');
+    @endphp
+
     {{-- Bilah Tombol Cetak (Otomatis hilang saat diprint) --}}
     <div class="mx-auto mb-4 flex max-w-4xl items-center justify-between px-4 print:hidden">
         <a href="{{ route('vikor.hasil', ['v' => $v, 'kategori' => $kategori]) }}"
@@ -112,13 +116,13 @@
                                 {{ $row['destinasi']->kategori }}
                             </td>
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono tabular-nums text-slate-700">
-                                {{ number_format((float) $row['S'], 3) }}
+                                {{ $format4((float) $row['S']) }}
                             </td>
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono tabular-nums text-slate-700">
-                                {{ number_format((float) $row['R'], 3) }}
+                                {{ $format4((float) $row['R']) }}
                             </td>
                             <td class="border border-slate-300 px-3 py-2 text-center font-mono font-extrabold tabular-nums {{ $row['peringkat'] === 1 ? 'bg-teal-100/80 text-teal-900' : 'text-slate-900' }}">
-                                {{ number_format((float) $row['Q'], 3) }}
+                                {{ $format4((float) $row['Q']) }}
                             </td>
                         </tr>
                     @endforeach

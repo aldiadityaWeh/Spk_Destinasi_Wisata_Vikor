@@ -82,6 +82,7 @@
         @php
             $peringkat = $hasil['peringkat'];
             $terbaik   = $peringkat[0] ?? null;
+            $format4   = fn (float $angka): string => number_format(abs($angka) < 1e-12 ? 0.0 : $angka, 4, '.', '');
         @endphp
 
         {{-- TABEL HASIL PEMERINGKATAN LENGKAP --}}
@@ -153,13 +154,13 @@
                                     <span class="block truncate">{{ $row['destinasi']->kategori }}</span>
                                 </td>
                                 <td class="border-b border-r border-slate-300 px-2 py-2.5 text-center align-middle font-mono text-xs tabular-nums text-slate-700 {{ $rowBg }}">
-                                    {{ number_format((float) $row['S'], 3) }}
+                                    {{ $format4((float) $row['S']) }}
                                 </td>
                                 <td class="border-b border-r border-slate-300 px-2 py-2.5 text-center align-middle font-mono text-xs tabular-nums text-slate-700 {{ $rowBg }}">
-                                    {{ number_format((float) $row['R'], 3) }}
+                                    {{ $format4((float) $row['R']) }}
                                 </td>
                                 <td class="border-b border-r border-slate-300 px-2 py-2.5 text-center align-middle font-mono text-xs font-extrabold tabular-nums {{ $row['peringkat'] === 1 ? 'bg-teal-100/70 text-teal-800' : $rowBg . ' text-slate-900' }} {{ $barisTerakhir ? 'rounded-br-xl' : '' }}">
-                                    {{ number_format((float) $row['Q'], 3) }}
+                                    {{ $format4((float) $row['Q']) }}
                                 </td>
                             </tr>
                         @endforeach
@@ -179,9 +180,9 @@
                         alternatif yang paling tepat dan direkomendasikan sebagai tujuan berwisata di Kabupaten Purwakarta adalah
                         <strong class="text-teal-800">Alternatif {{ $terbaik['destinasi']->kode }} ({{ $terbaik['destinasi']->nama }})</strong>
                         dengan nilai akhir indeks VIKOR (<span class="font-mono font-semibold">Q</span>) minimum sebesar
-                        <strong class="font-mono text-teal-800">{{ number_format((float) $terbaik['Q'], 3) }}</strong>
-                        (nilai utilitas <span class="font-mono">S = {{ number_format((float) $terbaik['S'], 3) }}</span> dan
-                        nilai regret <span class="font-mono">R = {{ number_format((float) $terbaik['R'], 3) }}</span>).
+                        <strong class="font-mono text-teal-800">{{ $format4((float) $terbaik['Q']) }}</strong>
+                        (nilai utilitas <span class="font-mono">S = {{ $format4((float) $terbaik['S']) }}</span> dan
+                        nilai regret <span class="font-mono">R = {{ $format4((float) $terbaik['R']) }}</span>).
                     </p>
                 </div>
             @endif
