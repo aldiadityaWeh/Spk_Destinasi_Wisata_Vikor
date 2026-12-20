@@ -226,19 +226,9 @@
                             <div class="inline-flex items-center font-mono text-sm font-semibold text-slate-900">
                                 <span>r<sub>ij</sub>&nbsp;=&nbsp;</span>
                                 <span class="inline-flex flex-col items-center leading-tight">
-                                    <span class="border-b border-slate-800 px-1.5 pb-0.5">x<sub>ij</sub> &minus; x<sub>j</sub><sup>+</sup></span>
-                                    <span class="px-1.5 pt-0.5">x<sub>j</sub><sup>&minus;</sup> &minus; x<sub>j</sub><sup>+</sup></span>
-                                </span>
-                                <span class="ml-1.5 font-sans text-xs font-bold text-rose-700">(Cost)</span>
-                            </div>
-                            <span class="hidden text-slate-300 sm:inline">|</span>
-                            <div class="inline-flex items-center font-mono text-sm font-semibold text-slate-900">
-                                <span>r<sub>ij</sub>&nbsp;=&nbsp;</span>
-                                <span class="inline-flex flex-col items-center leading-tight">
                                     <span class="border-b border-slate-800 px-1.5 pb-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>ij</sub></span>
                                     <span class="px-1.5 pt-0.5">x<sub>j</sub><sup>+</sup> &minus; x<sub>j</sub><sup>&minus;</sup></span>
                                 </span>
-                                <span class="ml-1.5 font-sans text-xs font-bold text-emerald-700">(Benefit)</span>
                             </div>
                         </div>
                     </div>

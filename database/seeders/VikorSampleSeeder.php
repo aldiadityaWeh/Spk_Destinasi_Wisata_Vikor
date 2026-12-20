@@ -15,7 +15,7 @@ class VikorSampleSeeder extends Seeder
     {
         // 1. Akun Admin Default
         User::updateOrCreate(
-            ['email' => 'admin@vikor.test'],
+            ['email' => 'aldiaditya006@gmail.com'],
             [
                 'name' => 'Admin',
                 'password' => Hash::make('password'),
