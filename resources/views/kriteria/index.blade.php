@@ -111,7 +111,14 @@
                                 </span>
                             </td>
                             <td class="px-5 py-3.5 font-semibold text-slate-900">
-                                {{ $item->nama }}
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span>{{ $item->nama }}</span>
+                                    @if ($item->sub_kriterias_count > 0)
+                                        <span class="inline-flex items-center rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">
+                                            Skala 1–5
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="px-5 py-3.5">
                                 @if ($item->tipe === 'benefit')

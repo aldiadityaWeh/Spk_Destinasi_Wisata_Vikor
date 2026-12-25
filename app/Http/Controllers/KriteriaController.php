@@ -8,11 +8,23 @@ use Illuminate\Support\Facades\DB;
 
 class KriteriaController extends Controller
 {
+    /**
+     * Daftar skala statis default (1-5) yang terkunci (key & nama kategori tidak berubah).
+     */
+    private const SKALA_DEFAULT = [
+        1 => 'Sangat Kurang',
+        2 => 'Kurang',
+        3 => 'Cukup',
+        4 => 'Baik',
+        5 => 'Sangat Baik',
+    ];
+
     public function index(Request $request)
     {
         $search = trim((string) $request->query('search', ''));
 
         $kriterias = Kriteria::query()
+            ->withCount('subKriterias')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('kode', 'like', "%{$search}%")
@@ -50,22 +62,27 @@ class KriteriaController extends Controller
         ]);
 
         $validated = $request->validate([
-            'nama'  => ['required', 'string', 'max:100'],
-            'tipe'  => ['required', 'in:benefit,cost'],
-            'bobot' => ['required', 'numeric', 'min:0.01', 'max:1'],
+            'nama'         => ['required', 'string', 'max:100'],
+            'tipe'         => ['required', 'in:benefit,cost'],
+            'bobot'        => ['required', 'numeric', 'min:0.01', 'max:1'],
+            'pakai_skala'  => ['nullable', 'boolean'],
+            'keterangan'   => ['nullable', 'array'],
+            'keterangan.*' => ['nullable', 'string', 'max:255'],
         ]);
 
-        DB::transaction(function () use ($validated) {
-            // Pakai kode sementara pendek agar aman untuk batas varchar(10) & unique
+        $pakaiSkala = $request->boolean('pakai_skala');
+
+        DB::transaction(function () use ($validated, $pakaiSkala) {
             $kodeSementara = 'T' . (((int) Kriteria::max('id')) + 1);
 
-            Kriteria::create([
+            $kriteria = Kriteria::create([
                 'kode'  => $kodeSementara,
                 'nama'  => $validated['nama'],
                 'tipe'  => $validated['tipe'],
                 'bobot' => $validated['bobot'],
             ]);
 
+            $this->simpanSkalaDefault($kriteria, $pakaiSkala, $validated['keterangan'] ?? []);
             $this->urutkanUlangKode();
         });
 
@@ -78,9 +95,21 @@ class KriteriaController extends Controller
 
     public function edit(Kriteria $kriteria)
     {
-        $totalBobot = round((float) Kriteria::sum('bobot'), 2);
+        $kriteria->load('subKriterias');
 
-        return view('kriteria.edit', compact('kriteria', 'totalBobot'));
+        $totalBobot = round((float) Kriteria::sum('bobot'), 2);
+        $pakaiSkala = $kriteria->subKriterias->isNotEmpty();
+
+        // Ambil keterangan lama untuk masing-masing skor statis 1..5
+        $keteranganLama = [];
+        foreach ($kriteria->subKriterias as $sub) {
+            $skor = (int) round((float) $sub->nilai);
+            if ($skor >= 1 && $skor <= 5) {
+                $keteranganLama[$skor] = $sub->keterangan;
+            }
+        }
+
+        return view('kriteria.edit', compact('kriteria', 'totalBobot', 'pakaiSkala', 'keteranganLama'));
     }
 
     public function update(Request $request, Kriteria $kriteria)
@@ -90,12 +119,26 @@ class KriteriaController extends Controller
         ]);
 
         $validated = $request->validate([
-            'nama'  => ['required', 'string', 'max:100'],
-            'tipe'  => ['required', 'in:benefit,cost'],
-            'bobot' => ['required', 'numeric', 'min:0.01', 'max:1'],
+            'nama'         => ['required', 'string', 'max:100'],
+            'tipe'         => ['required', 'in:benefit,cost'],
+            'bobot'        => ['required', 'numeric', 'min:0.01', 'max:1'],
+            'pakai_skala'  => ['nullable', 'boolean'],
+            'keterangan'   => ['nullable', 'array'],
+            'keterangan.*' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $kriteria->update($validated);
+        $pakaiSkala = $request->boolean('pakai_skala');
+
+        DB::transaction(function () use ($kriteria, $validated, $pakaiSkala) {
+            $kriteria->update([
+                'nama'  => $validated['nama'],
+                'tipe'  => $validated['tipe'],
+                'bobot' => $validated['bobot'],
+            ]);
+
+            $this->simpanSkalaDefault($kriteria, $pakaiSkala, $validated['keterangan'] ?? []);
+        });
+
         session()->forget('vikor_diproses');
 
         return redirect()
@@ -111,7 +154,7 @@ class KriteriaController extends Controller
         });
 
         session()->forget('vikor_diproses');
-        
+
         return redirect()
             ->route('kriteria.index')
             ->with('success', 'Kriteria berhasil dihapus dan urutan kode telah diperbarui otomatis.');
@@ -178,18 +221,44 @@ class KriteriaController extends Controller
     }
 
     /**
+     * Simpan skala statis 1-5 (label kategori terkunci, keterangan opsional bisa diisi/diubah).
+     */
+    private function simpanSkalaDefault(Kriteria $kriteria, bool $pakaiSkala, array $keteranganInput = []): void
+    {
+        if (! $pakaiSkala) {
+            $kriteria->subKriterias()->delete();
+            return;
+        }
+
+        // Pastikan hanya skor 1..5 yang ada
+        $kriteria->subKriterias()
+            ->whereNotIn('nilai', array_keys(self::SKALA_DEFAULT))
+            ->delete();
+
+        foreach (self::SKALA_DEFAULT as $nilai => $label) {
+            $ket = trim((string) ($keteranganInput[$nilai] ?? ''));
+
+            $kriteria->subKriterias()->updateOrCreate(
+                ['nilai' => $nilai],
+                [
+                    'nama_kategori' => $label,
+                    'keterangan'    => $ket !== '' ? $ket : null,
+                ]
+            );
+        }
+    }
+
+    /**
      * Susun ulang kode seluruh kriteria secara berurutan menjadi C1, C2, ..., Cn.
      */
     private function urutkanUlangKode(): void
     {
         $kriterias = Kriteria::orderBy('id')->get();
 
-        // Tahap 1: ubah ke kode sementara (T1, T2, ...) agar tidak bentrok dengan UNIQUE index
         foreach ($kriterias as $kriteria) {
             $kriteria->update(['kode' => 'T' . $kriteria->id]);
         }
 
-        // Tahap 2: susun ulang berurutan dari C1 sampai Cn
         foreach ($kriterias->values() as $index => $kriteria) {
             $kriteria->update(['kode' => 'C' . ($index + 1)]);
         }

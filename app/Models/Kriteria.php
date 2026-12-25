@@ -24,4 +24,9 @@ class Kriteria extends Model
     {
         return $this->bobot / 100;
     }
+
+    public function subKriterias(): HasMany
+    {
+        return $this->hasMany(SubKriteria::class)->orderBy('nilai');
+    }
 }

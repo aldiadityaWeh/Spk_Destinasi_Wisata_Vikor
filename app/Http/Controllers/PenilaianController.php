@@ -13,7 +13,7 @@ class PenilaianController extends Controller
     public function index()
     {
         $destinasis = Destinasi::orderBy('kode')->get();
-        $kriterias  = Kriteria::orderBy('kode')->get();
+        $kriterias  = Kriteria::with('subKriterias')->orderBy('kode')->get(); // <-- Ganti baris ini
 
         $matriks = [];
         foreach (Penilaian::all() as $item) {
